@@ -35,6 +35,7 @@ class ServerCatalog {
     for (final source in enabledSubscriptionSources) {
       try {
         final result = await _fetcher.fetch(source);
+        final activeBefore = await TunnelEngine.instance.getActiveServerConfig();
         final previous = (await TunnelEngine.instance.getServerConfigs())
             .where((server) => server.subscriptionId == source.id)
             .toList(growable: false);
@@ -47,7 +48,10 @@ class ServerCatalog {
               'این منبع کانفیگ قابل‌استفاده‌ای برنگرداند؛ اطلاعات قبلی حفظ شد.';
           continue;
         }
+        // Never delete the active profile during a feed refresh. The native
+        // profile store and Android Quick Settings tile rely on this selection.
         for (final oldServer in previous) {
+          if (oldServer.id == activeBefore?.id) continue;
           await SingBox.instance.removeServerConfig(oldServer.id);
         }
         sourceCounts[source.id] = imported.length;
