@@ -61,4 +61,4 @@ Free cloud accounts do not provide guaranteed free VPN bandwidth. A public confi
 
 ## License
 
-This project is licensed under **GPL-3.0-or-later**. This choice is required by the integrated `sing_box` Flutter plugin and bundled sing-box core. Preserve upstream copyright and third-party notices. The app is not affiliated with or endorsed by SagerNet. See [LICENSE](LICENSE) and [tunnel engine evaluation](docs/TUNNEL_ENGINE_EVALUATION.md).
+This project is licensed under **GPL-3.0-or-later**. This choice is required by the integrated `sing_box` Flutter plugin and bundled sing-box core. Preserve upstream copyright and third-party notices. The app is not affiliated with or endorsed by SagerNet. See [LICENSE](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.md), and [tunnel engine evaluation](docs/TUNNEL_ENGINE_EVALUATION.md).
