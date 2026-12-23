@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "enabled": false,
+  "refresh_interval_hours": 6,
+  "source_ids": [
+    "barabama-freenodes-merged",
+    "nodesradar-singbox",
+    "nodesradar-v2ray",
+    "pawdroid-free-servers",
+    "bin-network-free-vpn-configs",
+    "radikal-free-v2ray-configs"
+  ],
+  "shadowshare": {
+    "status": "pending_official_feed",
+    "repository": "https://github.com/Pawdroid/ShadowShare",
+    "official_machine_readable_feed": null,
+    "note": "The public repository README does not document an official API/feed URL. Do not invent or scrape private app endpoints."
+  },
+  "limits": {
+    "max_feed_bytes": 5242880,
+    "request_timeout_seconds": 15,
+    "max_redirects": 3,
+    "max_concurrent_tests": 4,
+    "latency_samples": 3,
+    "download_test_enabled_by_default": false,
+    "download_test_max_bytes": 5242880
+  },
+  "testing": {
+    "require_real_proxy_probe": true,
+    "icmp_is_supplemental_only": true,
+    "country_lookup": "local_geoip_only",
+    "show_untrusted_warning": true,
+    "auto_connect": false
+  },
+  "privacy": {
+    "upload_configs_to_server": false,
+    "send_endpoint_ip_to_third_party_geoip": false,
+    "log_credentials": false,
+    "analytics_enabled": false
+  }
+}
