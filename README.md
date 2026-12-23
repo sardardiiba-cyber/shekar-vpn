@@ -13,15 +13,15 @@ A family-oriented, open-source VPN client project targeting Android and Windows 
 - Do not silently route family members through unknown public proxies.
 - Minimize telemetry and never log browsing destinations.
 
-## Current app shell
+## Current app
 
-The Flutter interface now has three sections:
+The Flutter interface has three sections:
 
-1. **Connection** — Android sing-box engine initialization, manual share-link import, explicit warning for unknown operators, and connect/disconnect controls. Windows is not implemented yet.
-2. **Subscription Sources** — lists catalogued sources as inactive; fetching and parsing are not yet enabled.
+1. **Connection** — Android sing-box engine initialization, manual share-link import, an explicit warning for unknown operators, and connect/disconnect controls. Windows is not implemented yet.
+2. **Subscription Sources** — catalogued sources are visible but inactive; fetching and parsing remote feeds are not enabled.
 3. **Server Finder** — an honest empty state; no fabricated ping, speed, country, or server records.
 
-The Android tunnel integration is an initial implementation, not a verified release. The other two screens remain catalog/empty-state foundations and do not fetch feeds or run live server checks.
+The Android tunnel integration is an initial implementation, not a verified release. The other two sections remain catalog/empty-state foundations. A connected service state does not yet prove that all traffic and DNS are correctly routed.
 
 ## Automated Android build
 
@@ -33,16 +33,17 @@ On pushes and pull requests to `main`, the workflow:
 - Runs `flutter pub get`, `flutter analyze`, and `flutter test`.
 - Builds a debug APK and uploads it as a workflow artifact.
 
-The APK is available from the successful workflow run's **Artifacts** section. A successful CI build is not evidence that the VPN tunnel works.
+The APK is available from the successful workflow run's **Artifacts** section. A successful CI build is not evidence that the VPN tunnel works on a physical device.
 
-## Planned milestones
+## Milestones
 
-1. Flutter application foundation, Persian UI, widget tests, and automated Android build.
+1. Flutter foundation, Persian UI, widget tests, and automated Android build.
 2. Safe parsers and normalized server configuration model with unit tests.
-3. Android sing-box integration spike and manual connect/disconnect flow (implemented; real-device verification pending).\n4. Verify real proxied traffic, DNS behaviour, reconnect/failure handling, and Android kill-switch settings on physical devices.\n5. Implement a separate Windows tunnel adapter; do not treat a system proxy as a full VPN.
-4. Server Finder: aggregate public feeds, deduplicate nodes, test latency/connectivity, resolve country, and let the user choose manually.
-5. DNS leak protection, kill switch where supported, and privacy review.
-6. Reproducible release builds and device testing.
+3. Android sing-box integration and manual connect/disconnect flow (implemented; CI and physical-device verification pending).
+4. Verify real proxied traffic, DNS behaviour, reconnect/failure handling, and Android kill-switch settings on physical devices.
+5. Implement a separate Windows tunnel adapter; do not treat a system proxy as a full VPN.
+6. Server Finder: fetch public feeds, deduplicate nodes, test latency/connectivity, resolve country, and let the user choose manually.
+7. DNS leak protection, kill switch where supported, privacy review, and reproducible release builds.
 
 ## Important limitations
 
@@ -54,9 +55,10 @@ Free cloud accounts do not provide guaranteed free VPN bandwidth. A public confi
 - `test/` — widget and server-parser tests.
 - `.github/workflows/` — automated checks and Android build.
 - `lib/server/` — normalized server model and initial share-link parsers.
+- `lib/tunnel/` — app-owned tunnel engine adapter.
 - `config/` — non-secret example configuration, server-source catalog and discovery defaults.
 - `docs/` — architecture, security, build notes, [public free-server source review](docs/FREE_SERVER_SOURCES.md), [Server Finder specification](docs/SERVER_DISCOVERY.md), [parser support](docs/PARSER_SUPPORT.md), and [tunnel engine evaluation](docs/TUNNEL_ENGINE_EVALUATION.md).
 
 ## License
 
-License selection and third-party notices must be completed before distributing builds. Any reused code must retain its original license and notices.
+This project is licensed under **GPL-3.0-or-later**. This choice is required by the integrated `sing_box` Flutter plugin and bundled sing-box core. Preserve upstream copyright and third-party notices. The app is not affiliated with or endorsed by SagerNet. See [LICENSE](LICENSE) and [tunnel engine evaluation](docs/TUNNEL_ENGINE_EVALUATION.md).
