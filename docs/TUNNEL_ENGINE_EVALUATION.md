@@ -2,44 +2,53 @@
 
 Updated: 2026-12-23
 
-## Decision for the next implementation milestone
+## Android integration
 
-Android integration spike implemented with the pinned `sing_box: 1.1.1` package and an app-owned adapter at `lib/tunnel/tunnel_engine.dart`. The app requests notification permission and uses the plugin's explicit Android VPN permission flow. Real-device traffic verification remains pending. Keep the engine behind this app-owned interface so the Flutter UI and normalized server model do not depend directly on one plugin's API.
+The Android integration spike uses the pinned `sing_box: 1.1.1` package and the app-owned adapter at `lib/tunnel/tunnel_engine.dart`.
 
-The current candidate is the `sing_box` Flutter package (1.1.x):
-- Android uses the Android `VpnService` mechanism and a foreground service.
-- It exposes connection state, traffic statistics, server checks and supported share-link/config helpers.
+- Android uses the platform `VpnService` and a foreground service.
+- The package exposes tunnel status, traffic statistics, server checks and supported share-link/config helpers.
 - It requires Flutter 3.29+ / Dart 3.7+ and Android API 24+.
-- The package and bundled sing-box core are GPL-3.0-or-later. If distributed, the app must meet GPL source and notice obligations.
-- Its native Android library is large (approximately 85 MB AAR across the package's documented native downloads); debug APK size must be measured after integration.
-- It is a third-party Flutter wrapper, not an official SagerNet-maintained Flutter package. The core itself is sing-box.
+- The native Android AAR is approximately 85 MB before final APK packaging; the core contributes roughly 60 MB per ABI.
+- The package is a community Flutter wrapper, not an official SagerNet-maintained Flutter package. The core itself is sing-box.
+- The dependency and manual connect/disconnect path are wired into the app. Physical-device traffic verification is still pending.
 
-The dependency and basic manual connect/disconnect path are now wired into the app. This is an integration milestone, not yet a claim that the app reliably carries user traffic on a physical device. Before calling the Android integration release-ready, verify:
-1. dependency and native artifact integrity / reproducible version pinning;
-2. Android permission and foreground-notification lifecycle;
-3. a real device test with a known, controlled server;
-4. traffic through the tunnel, DNS behavior, reconnect and stop/failure handling;
-5. exact GPL and upstream naming/attribution notices.
+The adapter requests Android notification permission, and the plugin requests the system VPN permission during connection. The app must not call this integration release-ready until it passes the checks below.
 
-## Licensing and size\n\nThe repository now uses GPL-3.0-or-later because the selected Flutter wrapper and bundled sing-box core are GPL-3.0-or-later. Preserve the upstream notices and the sing-box naming clause; the app is not affiliated with SagerNet. The Android native AAR is approximately 85 MB before final APK packaging, and the core contributes roughly 60 MB per ABI. A universal debug APK may therefore be large; evaluate split APKs or an Android App Bundle for distribution.\n\n## Windows scope
+## Safety and privacy defaults
 
-Do not claim Windows VPN parity from the Android package. Its Windows target is listed as in development.
+- Auto-connect on app start, auto-reconnect after disconnection, start-on-boot and socket bypass are explicitly disabled by the adapter.
+- Public nodes require a manual user action and a warning confirmation. No public node is selected or connected automatically.
+- The adapter does not log share links or credential-bearing configurations.
+- The native plugin persists some settings and may retain active tunnel configuration in app-private storage. The final privacy notice and clear-data/removal tests must cover this behaviour.
+- Android does not let the app silently enable the system-level **Block connections without VPN** option. The user must enable it in Android VPN settings. The app must not claim kill-switch protection before verifying that system setting.
+- The UI currently displays native tunnel status only. It does not yet label a connection as internet-verified; a proxied HTTP and DNS verification step remains required.
 
-A separate package, `flutter_sing_box`, currently advertises Android and Windows support. Its Windows integration hosts sing-box as a system service and manages the Windows system proxy; this is not automatically equivalent to a full system-level VPN tunnel or a Windows TUN adapter. Evaluate that mode separately and clearly label its routing scope. Do not silently substitute system-proxy mode for a full VPN.
+## Licensing and size
 
-## Why not wire the engine directly into the UI?
+The repository now uses GPL-3.0-or-later because the selected Flutter wrapper and bundled sing-box core are GPL-3.0-or-later. Preserve upstream copyright and third-party notices, including the sing-box naming clause. The app is not affiliated with or endorsed by SagerNet.
 
-- Keep server parsing, source trust, engine lifecycle and presentation independently testable.
-- Never log raw share links, UUIDs, passwords or generated sing-box JSON.
-- Only report Connected after native service state and a real proxied traffic check both succeed.
-- Public free nodes remain untrusted and require manual selection and confirmation.
-- No automatic connection or speed test on imported public nodes.
+A universal debug APK may be large because native libraries are bundled for multiple ABIs. Evaluate split APKs or an Android App Bundle for distribution.
 
-## Immediate implementation sequence
+## Windows scope
 
-1. Pin and integrate the Android engine candidate behind an app-owned interface.
-2. Add explicit initialization, permission request, connect, disconnect and status-stream handling.
-3. Convert only validated supported profiles to engine configs; reject unsupported or ambiguous parameters.
+The Android package does not provide Windows support. Windows requires a separate native adapter and a real TUN/Wintun or equivalent system-routing implementation. A Windows system-proxy mode is not automatically equivalent to a full system VPN. Do not claim Windows parity until routing, DNS, permissions, service lifecycle and leak behaviour are tested on Windows.
+
+## Release verification gates
+
+1. Confirm dependency version and native artifact checksums.
+2. Test notification and VPN permission lifecycle on supported Android versions.
+3. Test with a known, controlled server on a physical device.
+4. Verify actual proxied HTTP traffic and DNS resolution; check IPv4 and IPv6 for leaks.
+5. Test disconnect, network changes, permission revocation, app restart and device reboot.
+6. Verify Android's user-controlled kill-switch setting separately.
+7. Preserve GPL and upstream naming/attribution notices in all distributed builds.
+
+## Implementation sequence
+
+1. Keep the engine behind the app-owned adapter.
+2. Add profile import and storage with explicit user control and secure handling of credentials.
+3. Add protocol-aware latency checks and real proxied HTTP verification.
 4. Add safe diagnostics that redact all credentials and raw configuration.
-5. Keep the UI in a non-connected state until device-level verification is complete.
-6. Plan Windows as a separate milestone after Android tunnel validation.
+5. Implement the Windows tunnel adapter as a separate milestone.
+6. Complete privacy, DNS leak, kill-switch and release reviews before family use.
