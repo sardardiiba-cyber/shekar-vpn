@@ -18,7 +18,7 @@ class SubscriptionSource {
 
 /// Only feeds containing supported share links are enabled here.
 /// YAML and sing-box JSON sources remain catalogued but deliberately disabled.
-const enabledSubscriptionSources = <SubscriptionSource>[
+final enabledSubscriptionSources = <SubscriptionSource>[
   SubscriptionSource(
     id: 'nodesradar-v2ray',
     name: 'NodesRadar V2Ray',
