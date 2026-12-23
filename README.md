@@ -51,10 +51,11 @@ Free cloud accounts do not provide guaranteed free VPN bandwidth. A public confi
 ## Repository layout
 
 - `lib/` — Flutter application code.
-- `test/` — widget smoke tests.
+- `test/` — widget and server-parser tests.
 - `.github/workflows/` — automated checks and Android build.
+- `lib/server/` — normalized server model and initial share-link parsers.
 - `config/` — non-secret example configuration, server-source catalog and discovery defaults.
-- `docs/` — architecture, security, build notes, [public free-server source review](docs/FREE_SERVER_SOURCES.md) and [Server Finder specification](docs/SERVER_DISCOVERY.md).
+- `docs/` — architecture, security, build notes, [public free-server source review](docs/FREE_SERVER_SOURCES.md) and [Server Finder specification](docs/SERVER_DISCOVERY.md) and [parser support](docs/PARSER_SUPPORT.md).
 
 ## License
 
