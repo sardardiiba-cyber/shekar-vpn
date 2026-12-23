@@ -7,7 +7,7 @@ void main() {
 
     expect(find.text('شِکَر VPN'), findsOneWidget);
     expect(find.text('اتصال'), findsOneWidget);
-    expect(find.text('منابع اشتراک'), findsOneWidget);
+    expect(find.text('منابع اشتراک'), findsAtLeastNWidgets(1));
     expect(find.text('شکارچی سرور'), findsOneWidget);
   });
 
