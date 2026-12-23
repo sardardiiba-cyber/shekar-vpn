@@ -182,6 +182,33 @@ class _ConnectPageState extends State<_ConnectPage> {
     }
   }
 
+  Future<void> _addQuickTile() async {
+    try {
+      final result =
+          await TunnelEngine.instance.requestQuickSettingsTile();
+      if (!mounted) return;
+      final unsupported = result.toLowerCase().contains('unsupported');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            unsupported
+                ? 'در این نسخهٔ اندروید، افزودن خودکار در دسترس نیست. پنل بالای گوشی را باز کن، ویرایش را بزن و «شِکَر VPN» را به کلیدها اضافه کن.'
+                : 'درخواست افزودن کلید شِکَر VPN ارسال شد. اگر نمایش داده نشد، آن را از قسمت ویرایش پنل سریع اضافه کن.',
+          ),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('افزودن کلید سریع انجام نشد. از ویرایش پنل اعلان‌ها آن را اضافه کن.'),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _connectSelected(SingBoxServerConfig server) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -267,6 +294,17 @@ class _ConnectPageState extends State<_ConnectPage> {
                 style: FilledButton.styleFrom(
                   textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                 ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: TunnelEngine.instance.isInitialized
+                    ? _addQuickTile
+                    : null,
+                icon: const Icon(Icons.flash_on),
+                label: const Text('افزودن کلید اتصال به پنل بالای گوشی'),
               ),
             ),
             const SizedBox(height: 12),
