@@ -32,6 +32,15 @@ class TunnelEngine {
           ),
         ),
       );
+      final savedSettings = await SingBox.instance.getSettings();
+      await SingBox.instance.saveSettings(
+        savedSettings.copyWith(
+          autoConnectOnStart: false,
+          autoReconnectOnDisconnect: false,
+          startOnBoot: false,
+          allowBypass: false,
+        ),
+      );
       _initialized = true;
       _initializationError = null;
     } catch (_) {
@@ -51,7 +60,7 @@ class TunnelEngine {
     }
 
     // The plugin validates the share link and waits for native tunnel state.
-    // The raw link stays in memory only and is never logged by this wrapper.
+    // This wrapper never logs the link or any credential-bearing configuration.
     await SingBox.instance.connect(shareLink);
   }
 
