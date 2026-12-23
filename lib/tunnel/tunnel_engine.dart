@@ -39,6 +39,7 @@ class TunnelEngine {
           autoReconnectOnDisconnect: false,
           startOnBoot: false,
           allowBypass: false,
+          quickSettingsTile: true,
         ),
       );
       _initialized = true;
@@ -47,6 +48,21 @@ class TunnelEngine {
       // Do not surface native logs or configuration data to the UI.
       _initializationError = 'راه‌اندازی موتور VPN ناموفق بود.';
     }
+  }
+
+
+  /// Enables the Android Quick Settings VPN tile and asks Android 13+
+  /// to add it to the user's panel. The tile uses the last selected config.
+  Future<String> requestQuickSettingsTile() async {
+    if (!_initialized) throw StateError('موتور VPN آماده نیست.');
+    await SingBox.instance.updateSetting(
+      SingBoxSettings.keyQuickSettingsTile,
+      true,
+    );
+    final result = await SingBox.instance.requestAddQuickSettingsTile(
+      label: 'شِکَر VPN',
+    );
+    return result.toString();
   }
 
   Future<List<SingBoxServerConfig>> importSubscriptionContent(
