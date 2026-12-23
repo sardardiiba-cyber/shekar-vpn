@@ -16,7 +16,7 @@ void main() {
     await tester.tap(find.text('شکارچی سرور'));
     await tester.pumpAndSettle();
 
-    expect(find.text('هنوز سروری برای نمایش وجود ندارد'), findsOneWidget);
-    expect(find.textContaining('هیچ سرور واقعی آزمایش نشده است'), findsOneWidget);
+    expect(find.text('هنوز سروری وارد نشده است'), findsOneWidget);
+    expect(find.textContaining('هیچ سروری خودکار انتخاب یا متصل نمی‌شود'), findsOneWidget);
   });
 }
