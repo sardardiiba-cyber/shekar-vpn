@@ -242,7 +242,12 @@ class ServerConfigParser {
     int port,
     String credential,
   ) {
-    // Deterministic local deduplication key. It is not a cryptographic identity.
-    return '${protocol.name}|$host|$port|${credential.hashCode}';
+    // Stable local FNV-1a fingerprint; not a cryptographic identity.
+    var hash = 0x811c9dc5;
+    for (final byte in utf8.encode(credential)) {
+      hash = ((hash ^ byte) * 0x01000193) & 0xffffffff;
+    }
+    final fingerprint = hash.toRadixString(16).padLeft(8, '0');
+    return '${protocol.name}|$host|$port|$fingerprint';
   }
 }
