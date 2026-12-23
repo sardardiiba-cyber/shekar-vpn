@@ -45,10 +45,13 @@ class SubscriptionFetchResult {
   const SubscriptionFetchResult({
     required this.source,
     required this.configs,
+    required this.rawContent,
   });
 
   final SubscriptionSource source;
   final List<ServerConfig> configs;
+  /// Kept only until the native importer consumes it; never persist or log.
+  final String rawContent;
 }
 
 class SubscriptionFetchException implements Exception {
@@ -86,6 +89,7 @@ class SubscriptionSourceFetcher {
       return SubscriptionFetchResult(
         source: source,
         configs: List.unmodifiable(configs),
+        rawContent: text,
       );
     } on SubscriptionFetchException {
       rethrow;
