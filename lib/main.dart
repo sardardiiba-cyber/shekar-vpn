@@ -147,10 +147,18 @@ class _ConnectPageState extends State<_ConnectPage> {
 
   Future<void> _loadServers() async {
     final servers = await ServerCatalog.servers();
+    final active = await TunnelEngine.instance.getActiveServerConfig();
     if (!mounted) return;
     setState(() {
-      _servers = servers;
-      if (_selectedId != null && !servers.any((s) => s.id == _selectedId)) {
+      _servers = [
+        ...servers,
+        if (active != null && !servers.any((server) => server.id == active.id))
+          active,
+      ];
+      if (active != null) {
+        _selectedId = active.id;
+      } else if (_selectedId != null &&
+          !_servers.any((server) => server.id == _selectedId)) {
         _selectedId = null;
       }
     });
@@ -527,11 +535,18 @@ class _FinderPageState extends State<_FinderPage> {
     setState(() => _loading = true);
     try {
       final servers = await TunnelEngine.instance.getServerConfigs();
+      final active = await TunnelEngine.instance.getActiveServerConfig();
       if (!mounted) return;
       setState(() {
-        _servers = servers;
-        if (_selectedId != null &&
-            !servers.any((server) => server.id == _selectedId)) {
+        _servers = [
+          ...servers,
+          if (active != null && !servers.any((server) => server.id == active.id))
+            active,
+        ];
+        if (active != null) {
+          _selectedId = active.id;
+        } else if (_selectedId != null &&
+            !_servers.any((server) => server.id == _selectedId)) {
           _selectedId = null;
         }
       });
@@ -704,7 +719,7 @@ class _FinderPageState extends State<_FinderPage> {
                     style: TextStyle(color: Colors.white70)),
                 SizedBox(height: 6),
                 Text(
-                  'ابتدا در بخش «منابع اشتراک» فهرست‌ها را دریافت کن؛ سپس اینجا «بارگذاری فهرست» را بزن.',
+                  'دریافت منابع به‌صورت خودکار آغاز می‌شود. اگر فهرستی موجود نبود، دکمهٔ «بارگذاری فهرست» را بزن.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white54, height: 1.7),
                 ),
@@ -757,46 +772,6 @@ class _FinderPageState extends State<_FinderPage> {
       ],
     );
   }
-}
-
-class _InfoTile extends StatelessWidget {
-  const _InfoTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.color = _mint,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: _panel,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white10),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 25),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(subtitle, style: const TextStyle(color: Colors.white60, fontSize: 12)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
 class _WarningCard extends StatelessWidget {
