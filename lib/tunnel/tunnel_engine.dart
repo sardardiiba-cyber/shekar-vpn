@@ -49,6 +49,46 @@ class TunnelEngine {
     }
   }
 
+  Future<List<SingBoxServerConfig>> importSubscriptionContent(
+    String content, {
+    required String subscriptionId,
+  }) async {
+    if (!_initialized) throw StateError('موتور VPN آماده نیست.');
+    return SingBox.instance.importServerConfigs(
+      content,
+      subscriptionId: subscriptionId,
+    );
+  }
+
+  Future<List<SingBoxServerConfig>> getServerConfigs() async {
+    if (!_initialized) return const [];
+    return SingBox.instance.getServerConfigs();
+  }
+
+  Stream<SingBoxPingResult> testServers(
+    Iterable<SingBoxServerConfig> servers,
+  ) {
+    if (!_initialized) {
+      return Stream.error(StateError('موتور VPN آماده نیست.'));
+    }
+    return SingBox.instance.pingServers(
+      servers,
+      method: SingBoxPingMethod.proxyHead,
+      concurrency: 3,
+      timeout: const Duration(seconds: 8),
+    );
+  }
+
+  Future<void> connectServer(SingBoxServerConfig server) async {
+    if (!_initialized) throw StateError('موتور VPN آماده نیست.');
+    final notificationAllowed =
+        await SingBox.instance.requestNotificationPermission();
+    if (!notificationAllowed) {
+      throw StateError('اجازهٔ نمایش اعلان VPN داده نشد.');
+    }
+    await SingBox.instance.connectToServer(server);
+  }
+
   Future<void> connect(String shareLink) async {
     if (!_initialized) {
       throw StateError('موتور VPN آماده نیست.');
