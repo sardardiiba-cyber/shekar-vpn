@@ -2,5 +2,6 @@
   "schema_version": 1,
   "updated_at": null,
   "servers": [],
-  "notes": "No public or unverified servers are bundled. Add only servers whose operators and privacy practices have been reviewed. Never commit private keys or credentials."
+  "source_catalog": "config/server_sources.json",
+  "notes": "Public community feeds are catalogued separately and disabled by default. No unverified public node is bundled or auto-connected. Add only servers whose operators and privacy practices have been reviewed. Never commit private keys, credentials, or personal subscription tokens."
 }
