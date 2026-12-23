@@ -109,7 +109,15 @@ class TunnelEngine {
     if (!notificationAllowed) {
       throw StateError('اجازهٔ نمایش اعلان VPN داده نشد.');
     }
-    await SingBox.instance.connectToServer(server);
+    final previousActive = await SingBox.instance.getActiveServerConfig();
+    try {
+      // The plugin persists this profile as active for the Quick Settings tile.
+      await SingBox.instance.connectToServer(server);
+    } catch (_) {
+      // A failed attempt must not replace the last successfully connected server.
+      await SingBox.instance.setActiveServerConfig(previousActive?.id);
+      rethrow;
+    }
   }
 
   Future<void> connect(String shareLink) async {
