@@ -52,18 +52,25 @@ class ServerConfigParser {
     if (input.length > 16384) {
       throw const ConfigParseException('طول لینک بیش از حد مجاز است.');
     }
-    final scheme = input.split(':').first.toLowerCase();
-    switch (scheme) {
-      case 'vless':
-        return _parseUriConfig(input, ServerProtocol.vless, source);
-      case 'trojan':
-        return _parseUriConfig(input, ServerProtocol.trojan, source);
-      case 'vmess':
-        return _parseVmess(input, source);
-      case 'ss':
-        return _parseShadowsocks(input, source);
-      default:
-        throw const ConfigParseException('پروتکل پشتیبانی نمی‌شود.');
+    try {
+      final scheme = input.split(':').first.toLowerCase();
+      switch (scheme) {
+        case 'vless':
+          return _parseUriConfig(input, ServerProtocol.vless, source);
+        case 'trojan':
+          return _parseUriConfig(input, ServerProtocol.trojan, source);
+        case 'vmess':
+          return _parseVmess(input, source);
+        case 'ss':
+          return _parseShadowsocks(input, source);
+        default:
+          throw const ConfigParseException('پروتکل پشتیبانی نمی‌شود.');
+      }
+    } on ConfigParseException {
+      rethrow;
+    } on FormatException {
+      // Never include the original link: it may contain a password or UUID.
+      throw const ConfigParseException('ساختار یا کدگذاری لینک معتبر نیست.');
     }
   }
 
