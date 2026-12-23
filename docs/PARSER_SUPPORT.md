@@ -13,11 +13,11 @@ Status: initial parser foundation; this is **not** a VPN tunnel engine and parsi
 ## Validation and limits
 
 - Maximum subscription input: 1 MiB.
-- Maximum entries per subscription: 2,000.
+- Maximum entries per subscription: 2,000.\n- Maximum individual share link: 16 KiB.
 - Maximum individual link: 16 KiB.
 - Host and port are checked; ports must be in the range 1–65535.
 - VLESS and VMess identifiers are checked as UUIDs.
-- Malformed and unsupported lines are skipped in subscription mode; direct single-link parsing returns a parse error.
+- Malformed and unsupported lines are skipped in subscription mode; direct single-link parsing returns a safe parse error without echoing credentials. URL-safe unpadded Base64 subscription text is accepted when it decodes to recognizable links.
 - Duplicate links are removed by a stable local fingerprint.
 - The parser never executes downloaded data and never tests arbitrary ports.
 
@@ -31,4 +31,4 @@ Status: initial parser foundation; this is **not** a VPN tunnel engine and parsi
 
 ## Tests
 
-The server parser test file covers representative links, malformed credentials, port bounds, source attribution and deduplication. The GitHub Actions workflow runs these tests before building the debug APK.
+The server parser test file covers representative links, malformed credentials and percent-encoding, port bounds, source attribution, deduplication, URL-safe Base64 subscription text and oversized links. The GitHub Actions workflow runs these tests before building the debug APK.
