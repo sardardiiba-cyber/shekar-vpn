@@ -2,7 +2,7 @@
 
 A family-oriented, open-source VPN client project targeting Android and Windows first, with an extensible path to other platforms.
 
-> **Status: early development.** This repository is a project scaffold, not a working VPN yet. No server is bundled, and the interface must not claim a connection until a real tunnel has been established and verified.
+> **Status: early development.** The Android app now includes a first sing-box tunnel integration and a manual share-link connection flow. It has not yet passed real-device traffic, DNS-leak, or kill-switch testing. No VPN server is bundled.
 
 ## Project goals
 
@@ -17,11 +17,11 @@ A family-oriented, open-source VPN client project targeting Android and Windows 
 
 The Flutter interface now has three sections:
 
-1. **Connection** — clearly shows that the tunnel engine is not implemented and keeps connection disabled.
+1. **Connection** — Android sing-box engine initialization, manual share-link import, explicit warning for unknown operators, and connect/disconnect controls. Windows is not implemented yet.
 2. **Subscription Sources** — lists catalogued sources as inactive; fetching and parsing are not yet enabled.
 3. **Server Finder** — an honest empty state; no fabricated ping, speed, country, or server records.
 
-These screens are a user-interface foundation only. They do not establish a VPN connection or perform live server checks.
+The Android tunnel integration is an initial implementation, not a verified release. The other two screens remain catalog/empty-state foundations and do not fetch feeds or run live server checks.
 
 ## Automated Android build
 
@@ -39,7 +39,7 @@ The APK is available from the successful workflow run's **Artifacts** section. A
 
 1. Flutter application foundation, Persian UI, widget tests, and automated Android build.
 2. Safe parsers and normalized server configuration model with unit tests.
-3. Secure native tunnel integration for Android and Windows.
+3. Android sing-box integration spike and manual connect/disconnect flow (implemented; real-device verification pending).\n4. Verify real proxied traffic, DNS behaviour, reconnect/failure handling, and Android kill-switch settings on physical devices.\n5. Implement a separate Windows tunnel adapter; do not treat a system proxy as a full VPN.
 4. Server Finder: aggregate public feeds, deduplicate nodes, test latency/connectivity, resolve country, and let the user choose manually.
 5. DNS leak protection, kill switch where supported, and privacy review.
 6. Reproducible release builds and device testing.
@@ -55,7 +55,7 @@ Free cloud accounts do not provide guaranteed free VPN bandwidth. A public confi
 - `.github/workflows/` — automated checks and Android build.
 - `lib/server/` — normalized server model and initial share-link parsers.
 - `config/` — non-secret example configuration, server-source catalog and discovery defaults.
-- `docs/` — architecture, security, build notes, [public free-server source review](docs/FREE_SERVER_SOURCES.md) and [Server Finder specification](docs/SERVER_DISCOVERY.md) and [parser support](docs/PARSER_SUPPORT.md).
+- `docs/` — architecture, security, build notes, [public free-server source review](docs/FREE_SERVER_SOURCES.md), [Server Finder specification](docs/SERVER_DISCOVERY.md), [parser support](docs/PARSER_SUPPORT.md), and [tunnel engine evaluation](docs/TUNNEL_ENGINE_EVALUATION.md).
 
 ## License
 
