@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-23",
+  "policy": {
+    "default_trust": "untrusted",
+    "auto_connect": false,
+    "auto_import": false,
+    "require_user_consent": true,
+    "require_runtime_validation": true,
+    "never_use_for_sensitive_accounts": true
+  },
+  "sources": [
+    {
+      "id": "barabama-freenodes-merged",
+      "name": "Barabama FreeNodes — merged subscription",
+      "kind": "subscription",
+      "format": ["clash-meta-yaml", "v2ray-base64"],
+      "url": "https://raw.githubusercontent.com/Barabama/FreeNodes/main/nodes/merged.yaml",
+      "repository": "https://github.com/Barabama/FreeNodes",
+      "protocols": ["VLESS", "VMess", "Shadowsocks", "Trojan", "Hysteria2"],
+      "update_claim": "Daily",
+      "trust": "untrusted_public_operators",
+      "status": "catalogued_not_enabled",
+      "validation": "Repository describes deduplication, stale-source removal and TCP reachability checks; TCP reachability is not proof of working proxy traffic or operator trust.",
+      "auto_connect": false
+    },
+    {
+      "id": "nodesradar-singbox",
+      "name": "NodesRadar — sing-box subscription",
+      "kind": "subscription",
+      "format": ["sing-box-json"],
+      "url": "https://radarhub.top/sing-box.json",
+      "repository": "https://github.com/nodesradar/nodesradar-en",
+      "protocols": ["VLESS", "VMess", "Shadowsocks", "Trojan", "Hysteria2", "AnyTLS"],
+      "update_claim": "Every 6 hours",
+      "trust": "untrusted_public_operators",
+      "status": "catalogued_not_enabled",
+      "validation": "Maintainer reports recurring connectivity tests from Germany and Singapore; results do not establish local reachability or privacy.",
+      "auto_connect": false
+    },
+    {
+      "id": "nodesradar-v2ray",
+      "name": "NodesRadar — V2Ray subscription",
+      "kind": "subscription",
+      "format": ["v2ray-base64"],
+      "url": "https://radarhub.top/v2ray.txt",
+      "repository": "https://github.com/nodesradar/nodesradar-en",
+      "protocols": ["VLESS", "VMess", "Shadowsocks", "Trojan", "Hysteria2", "AnyTLS"],
+      "update_claim": "Every 6 hours",
+      "trust": "untrusted_public_operators",
+      "status": "catalogued_not_enabled",
+      "validation": "Public community nodes; operator identity and logging policy are not verified.",
+      "auto_connect": false
+    },
+    {
+      "id": "pawdroid-free-servers",
+      "name": "Pawdroid Free-servers subscription",
+      "kind": "subscription",
+      "format": ["v2ray-base64"],
+      "url": "https://raw.githubusercontent.com/Pawdroid/Free-servers/main/sub",
+      "repository": "https://github.com/Pawdroid/Free-servers",
+      "protocols": ["VLESS", "VMess", "Shadowsocks", "Trojan"],
+      "update_claim": "Approximately every 6 hours",
+      "trust": "untrusted_public_operators",
+      "status": "catalogued_not_enabled",
+      "validation": "Repository publishes public nodes and explicitly notes that nodes can become unavailable; no operator privacy assurance.",
+      "auto_connect": false
+    }
+  ]
+}
