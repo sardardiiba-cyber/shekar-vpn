@@ -28,8 +28,8 @@ Free cloud accounts do not provide guaranteed free VPN bandwidth. A public confi
 ## Repository layout
 
 - `lib/` — Flutter application code.
-- `config/` — non-secret example configuration and schema.
-- `docs/` — architecture, security and build notes.
+- `config/` — non-secret example configuration, server-source catalog and schema.
+- `docs/` — architecture, security, build notes and [public free-server source review](docs/FREE_SERVER_SOURCES.md).
 
 ## License
 
