@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:sing_box/sing_box.dart';
 import 'server/subscription_source.dart';
 import 'tunnel/tunnel_engine.dart';
 
@@ -325,7 +326,23 @@ class _SourcesPageState extends State<_SourcesPage> {
       try {
         final result = await _fetcher.fetch(source);
         if (!mounted) return;
-        setState(() => _counts[source.id] = result.configs.length);
+        final previous = (await TunnelEngine.instance.getServerConfigs())
+            .where((server) => server.subscriptionId == source.id)
+            .toList();
+        final imported = await TunnelEngine.instance.importSubscriptionContent(
+          result.rawContent,
+          subscriptionId: source.id,
+        );
+        if (imported.isNotEmpty) {
+          for (final oldServer in previous) {
+            await SingBox.instance.removeServerConfig(oldServer.id);
+          }
+          if (!mounted) return;
+          setState(() => _counts[source.id] = imported.length);
+        } else {
+          if (!mounted) return;
+          setState(() => _errors[source.id] = 'در این منبع کانفیگ قابل‌استفاده‌ای پیدا نشد؛ فهرست قبلی حفظ شد.');
+        }
       } on SubscriptionFetchException catch (error) {
         if (!mounted) return;
         setState(() => _errors[source.id] = error.message);
@@ -402,50 +419,252 @@ class _SourcesPageState extends State<_SourcesPage> {
       );
 }
 
-class _FinderPage extends StatelessWidget {
+class _FinderPage extends StatefulWidget {
   const _FinderPage();
 
   @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(18),
-        children: const [
-          Text('شکارچی سرور', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-          SizedBox(height: 8),
-          Text(
-            'جمع‌آوری سرورها، بررسی تأخیر و نمایش کشور و وضعیت اتصال در این بخش انجام خواهد شد.',
-            style: TextStyle(color: Colors.white70, height: 1.8),
+  State<_FinderPage> createState() => _FinderPageState();
+}
+
+class _FinderPageState extends State<_FinderPage> {
+  List<SingBoxServerConfig> _servers = [];
+  final Map<String, SingBoxPingResult> _tests = {};
+  String? _selectedId;
+  bool _loading = false;
+  bool _testing = false;
+  StreamSubscription<SingBoxPingResult>? _testSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadServers();
+  }
+
+  @override
+  void dispose() {
+    _testSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadServers() async {
+    if (_loading) return;
+    setState(() => _loading = true);
+    try {
+      final servers = await TunnelEngine.instance.getServerConfigs();
+      if (!mounted) return;
+      setState(() {
+        _servers = servers;
+        if (_selectedId != null &&
+            !servers.any((server) => server.id == _selectedId)) {
+          _selectedId = null;
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('خواندن فهرست سرورها ناموفق بود.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _testAll() async {
+    if (_testing || _servers.isEmpty) return;
+    await _testSubscription?.cancel();
+    setState(() {
+      _testing = true;
+      _tests.clear();
+    });
+    try {
+      final candidates = _servers.take(100).toList(growable: false);
+      _testSubscription = TunnelEngine.instance.testServers(candidates).listen(
+        (result) {
+          if (!mounted) return;
+          setState(() => _tests[result.serverId ?? ''] = result);
+        },
+        onError: (_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('آزمایش برخی سرورها با خطا روبه‌رو شد.')),
+          );
+        },
+        onDone: () {
+          if (mounted) setState(() => _testing = false);
+        },
+      );
+    } catch (_) {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  Future<void> _connectSelected(SingBoxServerConfig server) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('اتصال به سرور عمومی'),
+        content: const Text(
+          'این سرور از یک منبع عمومی دریافت شده و اپراتور آن ناشناس است. از آن برای بانک، ایمیل یا اطلاعات حساس استفاده نکن. آیا می‌خواهی اتصال را شروع کنی؟',
+          style: TextStyle(height: 1.8),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('انصراف'),
           ),
-          SizedBox(height: 18),
-          _WarningCard(
-            text: 'هنوز هیچ سرور واقعی آزمایش نشده است؛ برای جلوگیری از نمایش اطلاعات گمراه‌کننده، فهرست نتایج خالی است.',
-          ),
-          SizedBox(height: 24),
-          Center(child: Icon(Icons.radar_rounded, size: 76, color: Colors.white24)),
-          SizedBox(height: 12),
-          Center(
-            child: Text('هنوز سروری برای نمایش وجود ندارد',
-                style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
-          ),
-          SizedBox(height: 8),
-          Center(
-            child: Text('پس از آماده‌شدن دریافت‌کننده و موتور آزمایش، نتایج اینجا ظاهر می‌شوند.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white54, height: 1.8)),
-          ),
-          SizedBox(height: 24),
-          _InfoTile(
-            icon: Icons.speed_outlined,
-            title: 'تأخیر و سرعت',
-            subtitle: 'اندازه‌گیری واقعی هنوز فعال نیست',
-          ),
-          SizedBox(height: 10),
-          _InfoTile(
-            icon: Icons.public,
-            title: 'کشور سرور',
-            subtitle: 'نمایش بر اساس پایگاه دادهٔ محلی در مرحلهٔ بعد',
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('تأیید و اتصال'),
           ),
         ],
-      );
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await TunnelEngine.instance.connectServer(server);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('درخواست اتصال ارسال شد؛ عبور واقعی ترافیک باید جداگانه بررسی شود.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('اتصال برقرار نشد؛ ممکن است سرور از دسترس خارج شده باشد.')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = _servers.where((server) => server.id == _selectedId).firstOrNull;
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        const Text('شکارچی سرور',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text(
+          'سرورهای دریافت‌شده از منابع را اینجا می‌بینی. برای سنجش، درخواست واقعی HTTP از مسیر پروکسی آزمایش می‌شود؛ هیچ سروری خودکار انتخاب یا متصل نمی‌شود.',
+          style: TextStyle(color: Colors.white70, height: 1.8),
+        ),
+        const SizedBox(height: 14),
+        const _WarningCard(
+          text: 'موفقیت آزمایش فقط نشان می‌دهد درخواست آزمایشی از مسیر پروکسی پاسخ گرفته است؛ به معنی امن یا قابل‌اعتماد بودن اپراتور نیست.',
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _loading ? null : _loadServers,
+                icon: _loading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh),
+                label: const Text('بارگذاری فهرست'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _testing || _servers.isEmpty ? null : _testAll,
+                icon: _testing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.speed),
+                label: Text(_testing ? 'در حال آزمایش…' : 'آزمایش سرورها'),
+              ),
+            ),
+          ],
+        ),
+        if (_servers.length > 100)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              'برای محدودیت مصرف اینترنت، در هر نوبت حداکثر ۱۰۰ سرور اول آزمایش می‌شوند.',
+              style: TextStyle(color: Colors.white54, fontSize: 11),
+            ),
+          ),
+        const SizedBox(height: 12),
+        if (_servers.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 30),
+            child: Column(
+              children: [
+                Icon(Icons.radar_rounded, size: 64, color: Colors.white24),
+                SizedBox(height: 10),
+                Text('هنوز سروری وارد نشده است',
+                    style: TextStyle(color: Colors.white70)),
+                SizedBox(height: 6),
+                Text(
+                  'ابتدا در بخش «منابع اشتراک» فهرست‌ها را دریافت کن؛ سپس اینجا «بارگذاری فهرست» را بزن.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white54, height: 1.7),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final server in _servers)
+            Card(
+              color: _panel,
+              child: RadioListTile<String>(
+                value: server.id,
+                groupValue: _selectedId,
+                onChanged: (value) => setState(() => _selectedId = value),
+                title: Text(server.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${server.protocol} • ${server.server}:${server.port}'),
+                    Text(
+                      _tests[server.id] == null
+                          ? 'آزمایش نشده'
+                          : _tests[server.id]!.success
+                              ? 'پاسخ پروکسی: ${_tests[server.id]!.ping} میلی‌ثانیه'
+                              : 'پاسخ نگرفت؛ سرور ممکن است در دسترس نباشد',
+                      style: TextStyle(
+                        color: _tests[server.id] == null
+                            ? Colors.white54
+                            : _tests[server.id]!.success
+                                ? _mint
+                                : Colors.orangeAccent,
+                      ),
+                    ),
+                    Text(
+                      server.subscriptionId == null
+                          ? 'منبع: واردشده به‌صورت دستی'
+                          : 'منبع: ${server.subscriptionId}',
+                      style: const TextStyle(color: Colors.white38, fontSize: 10),
+                    ),
+                  ],
+                ),
+                activeColor: _mint,
+              ),
+            ),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: selected == null ? null : () => _connectSelected(selected),
+          icon: const Icon(Icons.link),
+          label: const Text('اتصال دستی به سرور انتخاب‌شده'),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'کشور و سرعت دانلود هنوز اندازه‌گیری نمی‌شوند؛ برای جلوگیری از نمایش اطلاعات حدسی، فعلاً فقط نتیجه و زمان پاسخ آزمون پروکسی نشان داده می‌شود.',
+          style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.7),
+        ),
+      ],
+    );
+  }
 }
 
 class _InfoTile extends StatelessWidget {
