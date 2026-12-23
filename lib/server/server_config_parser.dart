@@ -7,8 +7,8 @@ import 'server_config.dart';
 class ServerConfigParser {
   const ServerConfigParser();
 
-  static const int maxInputLength = 1024 * 1024;
-  static const int maxEntries = 2000;
+  static const int maxInputLength = 5 * 1024 * 1024;
+  static const int maxEntries = 10000;
 
   List<ServerConfig> parseSubscription(
     String input, {
