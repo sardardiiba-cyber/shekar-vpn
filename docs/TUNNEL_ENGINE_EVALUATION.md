@@ -14,7 +14,7 @@ The current candidate is the `sing_box` Flutter package (1.1.x):
 - Its native Android library is large (approximately 85 MB AAR across the package's documented native downloads); debug APK size must be measured after integration.
 - It is a third-party Flutter wrapper, not an official SagerNet-maintained Flutter package. The core itself is sing-box.
 
-The dependency and basic manual connect/disconnect path are now wired into the app. This is an integration milestone, not yet a claim that the app reliably carries user traffic on a physical device. Before enabling the Connect button, verify:
+The dependency and basic manual connect/disconnect path are now wired into the app. This is an integration milestone, not yet a claim that the app reliably carries user traffic on a physical device. Before calling the Android integration release-ready, verify:
 1. dependency and native artifact integrity / reproducible version pinning;
 2. Android permission and foreground-notification lifecycle;
 3. a real device test with a known, controlled server;
