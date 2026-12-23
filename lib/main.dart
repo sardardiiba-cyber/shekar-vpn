@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:sing_box/sing_box.dart';
@@ -539,7 +541,13 @@ class _FinderPageState extends State<_FinderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final selected = _servers.where((server) => server.id == _selectedId).firstOrNull;
+    SingBoxServerConfig? selected;
+    for (final server in _servers) {
+      if (server.id == _selectedId) {
+        selected = server;
+        break;
+      }
+    }
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
