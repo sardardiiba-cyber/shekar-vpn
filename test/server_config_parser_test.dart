@@ -93,7 +93,7 @@ void main() {
   });
 
   test('rejects oversized direct links before parsing', () {
-    final oversized = 'trojan://' + ('a' * 16384);
+    final oversized = 'trojan://${'a' * 16384}';
     expect(
       () => parser.parseUri(oversized),
       throwsA(isA<ConfigParseException>()),
