@@ -53,6 +53,11 @@ class ServerConfigParser {
       throw const ConfigParseException('طول لینک بیش از حد مجاز است.');
     }
     try {
+      // Uri.parse intentionally does not validate percent-escape syntax.
+      // Reject malformed escapes before decoding credentials or metadata.
+      if (RegExp(r'%(?![0-9A-Fa-f]{2})').hasMatch(input)) {
+        throw const ConfigParseException('ساختار یا کدگذاری لینک معتبر نیست.');
+      }
       final scheme = input.split(':').first.toLowerCase();
       switch (scheme) {
         case 'vless':
