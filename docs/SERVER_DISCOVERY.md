@@ -52,7 +52,7 @@ Use repeated samples (for example, three attempts) and show median latency plus 
 - Sort by lowest latency, successful connectivity, or measured download speed.
 - Favorites and manually hidden nodes.
 - Manual refresh and a configurable periodic refresh.
-- Current first version offers a bounded “Test servers” batch (up to 100 profiles) with concurrency 3 and an 8-second per-test timeout. Cancellation and foreground/background safeguards remain to be added.
+- Current first version offers a bounded “Test servers” batch (up to 100 profiles) with concurrency 3 and an 8-second per-test timeout; the user can stop the batch. Foreground/background safeguards remain to be added.
 - Select a row to inspect details; user must explicitly press Connect.
 - A selected node is passed to the shared tunnel engine only after config validation and OS VPN permission.
 - Show a clear warning before first use of a public/untrusted node. Never mark it “safe” or “family-safe”.
