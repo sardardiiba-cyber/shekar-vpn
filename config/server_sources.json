@@ -97,7 +97,7 @@
       ],
       "update_claim": "Every 6 hours",
       "trust": "untrusted_public_operators",
-      "status": "catalogued_not_enabled",
+      "status": "enabled",
       "validation": "Public community nodes; operator identity and logging policy are not verified.",
       "auto_connect": false
     },
@@ -118,7 +118,7 @@
       ],
       "update_claim": "Approximately every 6 hours",
       "trust": "untrusted_public_operators",
-      "status": "catalogued_not_enabled",
+      "status": "enabled",
       "validation": "Repository publishes public nodes and explicitly notes that nodes can become unavailable; no operator privacy assurance.",
       "auto_connect": false
     },
@@ -141,7 +141,7 @@
       ],
       "update_claim": "Every 20 minutes; each published route has a stated verification timestamp and expiry window",
       "trust": "untrusted_public_operators",
-      "status": "catalogued_not_enabled",
+      "status": "enabled",
       "validation": "Repository documents repeated live-core checks and a short expiry window; its own documentation says verification does not guarantee anonymity, safety or future availability.",
       "auto_connect": false
     },
@@ -165,7 +165,7 @@
       ],
       "update_claim": "Every 15 minutes (as claimed by repository)",
       "trust": "untrusted_public_operators",
-      "status": "catalogued_not_enabled",
+      "status": "enabled",
       "validation": "Repository describes client-level request checks and health buckets; independent operator/privacy verification has not been established.",
       "auto_connect": false
     }
