@@ -11,12 +11,21 @@ void main() {
     expect(find.text('شکارچی سرور'), findsOneWidget);
   });
 
-  testWidgets('finder explains that no real servers were tested', (tester) async {
+  testWidgets('connect page offers automatic discovery and a prominent connect action',
+      (tester) async {
     await tester.pumpWidget(const ShekarVpnApp());
-    await tester.tap(find.text('شکارچی سرور'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('هنوز سروری وارد نشده است'), findsOneWidget);
-    expect(find.textContaining('هیچ سروری خودکار انتخاب یا متصل نمی‌شود'), findsOneWidget);
+    expect(find.text('اتصال به سرور انتخاب‌شده'), findsOneWidget);
+    expect(find.text('دریافت دوباره سرورها'), findsOneWidget);
+  });
+
+  testWidgets('sources page announces automatic refresh', (tester) async {
+    await tester.pumpWidget(const ShekarVpnApp());
+    await tester.tap(find.text('منابع اشتراک'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('منابع اشتراک'), findsOneWidget);
+    expect(find.textContaining('دریافت منابع پشتیبانی‌شده به‌صورت خودکار'), findsOneWidget);
   });
 }
