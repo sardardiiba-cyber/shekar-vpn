@@ -70,4 +70,33 @@ void main() {
     final nodes = parser.parseSubscription('$first\nnot-a-node\n$first');
     expect(nodes, hasLength(1));
   });
+
+  test('malformed percent encoding returns a safe parser error', () {
+    expect(
+      () => parser.parseUri('trojan://bad%ZZ@example.com:443'),
+      throwsA(
+        isA<ConfigParseException>().having(
+          (error) => error.message,
+          'message',
+          'ساختار یا کدگذاری لینک معتبر نیست.',
+        ),
+      ),
+    );
+  });
+
+  test('decodes URL-safe unpadded Base64 subscription text', () {
+    final first = 'trojan://secret@example.com:443#A';
+    final encoded = base64Url.encode(utf8.encode(first)).replaceAll('=', '');
+    final nodes = parser.parseSubscription(encoded);
+    expect(nodes, hasLength(1));
+    expect(nodes.single.host, 'example.com');
+  });
+
+  test('rejects oversized direct links before parsing', () {
+    final oversized = 'trojan://' + ('a' * 16384);
+    expect(
+      () => parser.parseUri(oversized),
+      throwsA(isA<ConfigParseException>()),
+    );
+  });
 }
