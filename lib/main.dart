@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'tunnel/tunnel_engine.dart';
 
-void main() => runApp(const ShekarVpnApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await TunnelEngine.instance.initialize();
+  runApp(const ShekarVpnApp());
+}
 
 const _mint = Color(0xFF21C7A5);
 const _panel = Color(0xFF151F30);
@@ -93,65 +98,197 @@ class _HomePageState extends State<HomePage> {
 class _ConnectPage extends StatelessWidget {
   const _ConnectPage();
 
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(22),
-        children: [
-          const SizedBox(height: 22),
-          Center(
-            child: Container(
-              width: 132,
-              height: 132,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _mint.withValues(alpha: .10),
-                border: Border.all(color: _mint.withValues(alpha: .65), width: 2),
-              ),
-              child: const Icon(Icons.shield_rounded, size: 70, color: _mint),
-            ),
+  Future<void> _connect(BuildContext context) async {
+    final controller = TextEditingController();
+    final link = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('افزودن لینک سرور'),
+        content: TextField(
+          controller: controller,
+          minLines: 2,
+          maxLines: 5,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(
+            hintText: 'لینک VLESS، VMess، Trojan، Shadowsocks و موارد پشتیبانی‌شده',
+            border: OutlineInputBorder(),
           ),
-          const SizedBox(height: 25),
-          const Text(
-            'اینترنت امن‌تر، با کنترل خودت',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('انصراف'),
           ),
-          const SizedBox(height: 10),
-          const Text(
-            'سرور را خودت بررسی و انتخاب می‌کنی؛ اتصال فقط پس از آماده‌شدن موتور VPN فعال خواهد شد.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white70, height: 1.9),
-          ),
-          const SizedBox(height: 24),
-          const _InfoTile(
-            icon: Icons.construction_outlined,
-            title: 'موتور اتصال',
-            subtitle: 'هنوز پیاده‌سازی نشده است',
-            color: Colors.orangeAccent,
-          ),
-          const SizedBox(height: 12),
-          const _InfoTile(
-            icon: Icons.verified_user_outlined,
-            title: 'حالت امنیتی',
-            subtitle: 'اتصال خودکار به سرورهای ناشناس غیرفعال است',
-          ),
-          const SizedBox(height: 22),
-          FilledButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.lock_outline),
-            label: const Text('اتصال در نسخهٔ بعدی فعال می‌شود'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-            ),
-          ),
-          const SizedBox(height: 14),
-          const Center(
-            child: Text(
-              'نسخهٔ توسعه‌ای ۰٫۱ • اتصال واقعی هنوز در دسترس نیست',
-              style: TextStyle(fontSize: 11, color: Colors.white54),
-            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('ادامه'),
           ),
         ],
+      ),
+    );
+    controller.dispose();
+    if (link == null || link.isEmpty || !context.mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('هشدار امنیتی سرور'),
+        content: const Text(
+          'اپراتور سرور ناشناس ممکن است اطلاعات اتصال و مقصدهای ترافیک را مشاهده کند. برای حساب‌های بانکی، ایمیل و اطلاعات حساس از سرورهای عمومی استفاده نکن.',
+          style: TextStyle(height: 1.8),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('بازگشت'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('تأیید و اتصال'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await TunnelEngine.instance.connect(link);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تونل VPN برقرار شد. عبور واقعی ترافیک باید جداگانه بررسی شود.')),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('اتصال برقرار نشد؛ لینک، مجوز VPN یا دسترسی سرور را بررسی کن.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _disconnect(BuildContext context) async {
+    try {
+      await TunnelEngine.instance.disconnect();
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('قطع اتصال کامل نشد؛ وضعیت VPN گوشی را بررسی کن.')),
+        );
+      }
+    }
+  }
+
+  String _statusLabel(String? status) {
+    switch (status) {
+      case 'connected':
+        return 'تونل برقرار است';
+      case 'connecting':
+        return 'در حال برقراری تونل…';
+      case 'disconnecting':
+        return 'در حال قطع اتصال…';
+      case 'disconnected':
+        return 'قطع';
+      default:
+        return 'وضعیت هنوز دریافت نشده';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+        stream: TunnelEngine.instance.isInitialized
+            ? TunnelEngine.instance.watchStatus()
+            : null,
+        initialData: TunnelEngine.instance.isInitialized
+            ? TunnelEngine.instance.status
+            : null,
+        builder: (context, snapshot) {
+          final status = snapshot.data?.name;
+          final connected = status == 'connected';
+          final busy = status == 'connecting' || status == 'disconnecting';
+          final ready = TunnelEngine.instance.isInitialized;
+
+          return ListView(
+            padding: const EdgeInsets.all(22),
+            children: [
+              const SizedBox(height: 22),
+              Center(
+                child: Container(
+                  width: 132,
+                  height: 132,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _mint.withValues(alpha: .10),
+                    border: Border.all(color: _mint.withValues(alpha: .65), width: 2),
+                  ),
+                  child: Icon(
+                    connected ? Icons.shield_rounded : Icons.shield_outlined,
+                    size: 70,
+                    color: connected ? _mint : Colors.white54,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 25),
+              const Text(
+                'اینترنت امن‌تر، با کنترل خودت',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'لینک سرور را خودت وارد و اتصال را با تأیید آگاهانه شروع می‌کنی. هیچ سرور عمومی خودکار انتخاب نمی‌شود.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70, height: 1.9),
+              ),
+              const SizedBox(height: 24),
+              _InfoTile(
+                icon: Icons.settings_ethernet,
+                title: 'موتور اتصال',
+                subtitle: ready
+                    ? _statusLabel(status)
+                    : (TunnelEngine.instance.initializationError ?? 'در دسترس نیست'),
+                color: ready ? _mint : Colors.orangeAccent,
+              ),
+              const SizedBox(height: 12),
+              const _InfoTile(
+                icon: Icons.verified_user_outlined,
+                title: 'حالت امنیتی',
+                subtitle: 'اتصال دستی؛ هشدار پیش از استفاده از سرور ناشناس',
+              ),
+              const SizedBox(height: 22),
+              FilledButton.icon(
+                onPressed: !ready || busy
+                    ? null
+                    : connected
+                        ? () => _disconnect(context)
+                        : () => _connect(context),
+                icon: Icon(connected ? Icons.stop_circle_outlined : Icons.link),
+                label: Text(
+                  busy
+                      ? 'لطفاً صبر کن…'
+                      : connected
+                          ? 'قطع اتصال VPN'
+                          : 'وارد کردن لینک و اتصال',
+                ),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(54),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const _WarningCard(
+                text: 'نمایش وضعیت «متصل» یعنی سرویس تونل راه‌اندازی شده است؛ هنوز تضمین نمی‌کند که همهٔ سایت‌ها و DNS بدون نشت کار می‌کنند. این موارد باید جداگانه آزمایش شوند.',
+              ),
+              const SizedBox(height: 14),
+              const Center(
+                child: Text(
+                  'نسخهٔ توسعه‌ای • اتصال واقعی اندروید در مرحلهٔ آزمایش است',
+                  style: TextStyle(fontSize: 11, color: Colors.white54),
+                ),
+              ),
+            ],
+          );
+        },
       );
 }
 
