@@ -1,6 +1,6 @@
 # Server Finder — integrated public-node discovery
 
-Status: product/engineering specification. The current Flutter scaffold does not yet implement discovery, protocol parsing, network tests, or VPN tunnel connections.
+Status: first Android implementation added. The app can manually fetch selected HTTPS text feeds, import compatible profiles into sing-box, list profiles, run opt-in HTTP proxy HEAD latency tests, and connect only after manual selection. Country lookup, download-speed tests, Clash YAML/sing-box JSON feed activation, and physical-device validation remain pending.
 
 ## Product layout
 
@@ -24,13 +24,13 @@ Therefore:
 
 ## Discovery pipeline
 
-1. Load only source URLs explicitly listed in the source catalog or entered by the user.
-2. Fetch with HTTPS, strict timeouts, response-size limits, redirect limits, and content-type checks.
-3. Parse supported formats in an isolated parser: VLESS, VMess, Trojan, Shadowsocks, and later other formats only after the tunnel core supports them.
-4. Reject malformed, unsupported, expired, oversized, or duplicate entries. Never execute downloaded content as code.
-5. Normalize each configuration and keep its source attribution.
-6. Mark all public community nodes as `untrusted_public_operators`; do not infer trust from stars, ping, country, or a successful test.
-7. Show the candidate list. No automatic connection.
+1. Load only source URLs explicitly listed in the source catalog.
+2. Fetch with HTTPS, strict timeouts, response-size limits, and redirect limits.
+3. Run the lightweight app parser for supported share links, then pass the fetched body to the native sing-box importer for its supported formats.
+4. Replace profiles from a source only after the new import returns at least one profile; preserve the previous source profiles when no compatible profile is found.
+5. Store imported profiles in the native sing-box profile store with source attribution.
+6. Mark all public community nodes as untrusted; do not infer trust from stars, ping, country, or a successful test.
+7. Show candidates and require explicit manual selection. No automatic connection.
 
 ## Tests and result labels
 
@@ -38,7 +38,7 @@ Each server row should show:
 
 - Country/region: resolved from endpoint IP using a local GeoIP database where licensing permits; show “نامشخص” when unavailable. Never guess from a hostname.
 - Protocol: parsed from the config.
-- Latency: measured with a protocol-aware connection/handshake and a small request through the proxy core. Raw ICMP ping is only supplemental because many endpoints block it.
+- Latency: currently measured with an HTTP HEAD request through the sing-box proxy core (`proxyHead`), with bounded concurrency and timeout. This tests the proxy path rather than ICMP or only an open TCP port.
 - Connectivity: a real HTTP probe through the proxy, not just an open TCP port.
 - Download speed: optional, user-triggered test using a clearly stated test size and destination. It consumes data and may consume the public node's bandwidth.
 - Last checked time and test failure reason.
@@ -52,7 +52,7 @@ Use repeated samples (for example, three attempts) and show median latency plus 
 - Sort by lowest latency, successful connectivity, or measured download speed.
 - Favorites and manually hidden nodes.
 - Manual refresh and a configurable periodic refresh.
-- “Test selected” and “Test all” with concurrency limits, cancellation, and battery/data safeguards.
+- Current first version offers a bounded “Test servers” batch (up to 100 profiles) with concurrency 3 and an 8-second per-test timeout. Cancellation and foreground/background safeguards remain to be added.
 - Select a row to inspect details; user must explicitly press Connect.
 - A selected node is passed to the shared tunnel engine only after config validation and OS VPN permission.
 - Show a clear warning before first use of a public/untrusted node. Never mark it “safe” or “family-safe”.
@@ -77,7 +77,7 @@ NPV Tunnel is a separate client and does not provide the underlying servers. She
 ## Acceptance criteria
 
 - Import at least one supported feed and preserve source attribution.
-- Parse and deduplicate entries deterministically.
+- Replace a source's previous profiles only after a successful non-empty import.
 - Display country only when resolved with a documented method.
 - Show latency only after a real protocol-aware probe; distinguish latency from download speed.
 - Correctly mark dead, expired, malformed and unsupported entries.
