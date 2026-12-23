@@ -20,6 +20,16 @@ class SubscriptionSource {
 /// YAML and sing-box JSON sources remain catalogued but deliberately disabled.
 final enabledSubscriptionSources = <SubscriptionSource>[
   SubscriptionSource(
+    id: 'barabama-freenodes-merged',
+    name: 'Barabama FreeNodes (Clash YAML)',
+    uri: Uri.parse('https://raw.githubusercontent.com/Barabama/FreeNodes/main/nodes/merged.yaml'),
+  ),
+  SubscriptionSource(
+    id: 'nodesradar-singbox',
+    name: 'NodesRadar sing-box',
+    uri: Uri.parse('https://radarhub.top/sing-box.json'),
+  ),
+  SubscriptionSource(
     id: 'nodesradar-v2ray',
     name: 'NodesRadar V2Ray',
     uri: Uri.parse('https://radarhub.top/v2ray.txt'),
