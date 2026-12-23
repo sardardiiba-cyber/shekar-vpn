@@ -81,6 +81,13 @@ class TunnelEngine {
     return SingBox.instance.getServerConfigs();
   }
 
+  /// The native sing-box profile store persists the last active profile
+  /// across disconnects and app restarts; Quick Settings uses this profile.
+  Future<SingBoxServerConfig?> getActiveServerConfig() async {
+    if (!_initialized) return null;
+    return SingBox.instance.getActiveServerConfig();
+  }
+
   Stream<SingBoxPingResult> testServers(
     Iterable<SingBoxServerConfig> servers,
   ) {
