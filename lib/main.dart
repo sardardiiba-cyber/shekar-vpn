@@ -348,6 +348,9 @@ class _SourcesPageState extends State<_SourcesPage> {
       } on SubscriptionFetchException catch (error) {
         if (!mounted) return;
         setState(() => _errors[source.id] = error.message);
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _errors[source.id] = 'واردکردن این فهرست در موتور VPN ناموفق بود.');
       }
     }
 
@@ -472,6 +475,11 @@ class _FinderPageState extends State<_FinderPage> {
     }
   }
 
+  Future<void> _cancelTests() async {
+    await _testSubscription?.cancel();
+    if (mounted) setState(() => _testing = false);
+  }
+
   Future<void> _testAll() async {
     if (_testing || _servers.isEmpty) return;
     await _testSubscription?.cancel();
@@ -488,6 +496,7 @@ class _FinderPageState extends State<_FinderPage> {
         },
         onError: (_) {
           if (!mounted) return;
+          setState(() => _testing = false);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('آزمایش برخی سرورها با خطا روبه‌رو شد.')),
           );
@@ -581,15 +590,15 @@ class _FinderPageState extends State<_FinderPage> {
             const SizedBox(width: 8),
             Expanded(
               child: FilledButton.icon(
-                onPressed: _testing || _servers.isEmpty ? null : _testAll,
+                onPressed: _testing
+                    ? _cancelTests
+                    : _servers.isEmpty
+                        ? null
+                        : _testAll,
                 icon: _testing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const Icon(Icons.stop_circle_outlined)
                     : const Icon(Icons.speed),
-                label: Text(_testing ? 'در حال آزمایش…' : 'آزمایش سرورها'),
+                label: Text(_testing ? 'توقف آزمایش' : 'آزمایش سرورها'),
               ),
             ),
           ],
