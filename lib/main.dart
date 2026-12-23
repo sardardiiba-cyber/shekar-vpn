@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'server/subscription_source.dart';
 import 'tunnel/tunnel_engine.dart';
 
 Future<void> main() async {
@@ -292,16 +293,47 @@ class _ConnectPage extends StatelessWidget {
       );
 }
 
-class _SourcesPage extends StatelessWidget {
+class _SourcesPage extends StatefulWidget {
   const _SourcesPage();
 
-  static const sources = [
-    ('Barabama FreeNodes', 'فهرست عمومی کانفیگ‌های Clash'),
-    ('NodesRadar', 'فهرست‌های sing-box و V2Ray'),
-    ('Pawdroid Free-servers', 'مجموعهٔ عمومی کانفیگ‌ها'),
-    ('BIN-Network', 'فهرست عمومی کانفیگ‌های VPN'),
-    ('0xRadikal', 'فهرست عمومی V2Ray'),
-  ];
+  @override
+  State<_SourcesPage> createState() => _SourcesPageState();
+}
+
+class _SourcesPageState extends State<_SourcesPage> {
+  final _fetcher = SubscriptionSourceFetcher();
+  final Map<String, int> _counts = {};
+  final Map<String, String> _errors = {};
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _fetcher.close();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _counts.clear();
+      _errors.clear();
+    });
+
+    for (final source in enabledSubscriptionSources) {
+      if (!mounted) return;
+      try {
+        final result = await _fetcher.fetch(source);
+        if (!mounted) return;
+        setState(() => _counts[source.id] = result.configs.length);
+      } on SubscriptionFetchException catch (error) {
+        if (!mounted) return;
+        setState(() => _errors[source.id] = error.message);
+      }
+    }
+
+    if (mounted) setState(() => _loading = false);
+  }
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -310,15 +342,15 @@ class _SourcesPage extends StatelessWidget {
           const Text('منابع اشتراک', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text(
-            'این منابع فقط در کاتالوگ ثبت شده‌اند. دریافت، تحلیل و اعتبارسنجی آن‌ها هنوز فعال نیست.',
+            'با فشردن دکمهٔ زیر، فهرست‌های متنی پشتیبانی‌شده دریافت و لینک‌های قابل‌خواندن استخراج می‌شوند. هیچ سروری خودکار متصل نمی‌شود.',
             style: TextStyle(color: Colors.white70, height: 1.8),
           ),
           const SizedBox(height: 14),
           const _WarningCard(
-            text: 'کانفیگ‌های عمومی ناشناس و غیرقابل‌اعتمادند. فعلاً هیچ‌کدام به‌صورت خودکار فعال نمی‌شوند.',
+            text: 'کانفیگ‌های عمومی ناشناس و غیرقابل‌اعتمادند. دریافت و شمارش آن‌ها به معنی سالم بودن، امن بودن یا قابل‌اتصال بودن نیست.',
           ),
           const SizedBox(height: 12),
-          for (final source in sources)
+          for (final source in enabledSubscriptionSources)
             Card(
               color: _panel,
               child: ListTile(
@@ -326,16 +358,45 @@ class _SourcesPage extends StatelessWidget {
                   backgroundColor: Color(0x2221C7A5),
                   child: Icon(Icons.cloud_outlined, color: _mint),
                 ),
-                title: Text(source.$1),
-                subtitle: Text(source.$2, style: const TextStyle(color: Colors.white60)),
-                trailing: const Chip(label: Text('غیرفعال')),
+                title: Text(source.name),
+                subtitle: Text(
+                  _errors.containsKey(source.id)
+                      ? _errors[source.id]!
+                      : _counts.containsKey(source.id)
+                          ? 'لینک‌های قابل‌تجزیه: ${_counts[source.id]} • هنوز آزمایش اتصال نشده'
+                          : 'هنوز دریافت نشده',
+                  style: const TextStyle(color: Colors.white60),
+                ),
+                trailing: Icon(
+                  _errors.containsKey(source.id)
+                      ? Icons.error_outline
+                      : _counts.containsKey(source.id)
+                          ? Icons.check_circle_outline
+                          : Icons.hourglass_empty,
+                  color: _errors.containsKey(source.id)
+                      ? Colors.orangeAccent
+                      : _counts.containsKey(source.id)
+                          ? _mint
+                          : Colors.white38,
+                ),
               ),
             ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.refresh),
-            label: const Text('به‌روزرسانی منابع در نسخهٔ بعدی'),
+            onPressed: _loading ? null : _refresh,
+            icon: _loading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh),
+            label: Text(_loading ? 'در حال دریافت فهرست‌ها…' : 'دریافت و به‌روزرسانی منابع'),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'فعلاً فقط فهرست‌های متنی V2Ray و لینک‌های اشتراک خوانده می‌شوند. منابع YAML مربوط به Clash و فایل‌های JSON مربوط به sing-box تا زمان پیاده‌سازی مبدل اختصاصی غیرفعال می‌مانند.',
+            style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.7),
           ),
         ],
       );
