@@ -14,10 +14,19 @@
       "id": "barabama-freenodes-merged",
       "name": "Barabama FreeNodes — merged subscription",
       "kind": "subscription",
-      "format": ["clash-meta-yaml", "v2ray-base64"],
+      "format": [
+        "clash-meta-yaml",
+        "v2ray-base64"
+      ],
       "url": "https://raw.githubusercontent.com/Barabama/FreeNodes/main/nodes/merged.yaml",
       "repository": "https://github.com/Barabama/FreeNodes",
-      "protocols": ["VLESS", "VMess", "Shadowsocks", "Trojan", "Hysteria2"],
+      "protocols": [
+        "VLESS",
+        "VMess",
+        "Shadowsocks",
+        "Trojan",
+        "Hysteria2"
+      ],
       "update_claim": "Daily",
       "trust": "untrusted_public_operators",
       "status": "catalogued_not_enabled",
@@ -28,10 +37,19 @@
       "id": "nodesradar-singbox",
       "name": "NodesRadar — sing-box subscription",
       "kind": "subscription",
-      "format": ["sing-box-json"],
+      "format": [
+        "sing-box-json"
+      ],
       "url": "https://radarhub.top/sing-box.json",
       "repository": "https://github.com/nodesradar/nodesradar-en",
-      "protocols": ["VLESS", "VMess", "Shadowsocks", "Trojan", "Hysteria2", "AnyTLS"],
+      "protocols": [
+        "VLESS",
+        "VMess",
+        "Shadowsocks",
+        "Trojan",
+        "Hysteria2",
+        "AnyTLS"
+      ],
       "update_claim": "Every 6 hours",
       "trust": "untrusted_public_operators",
       "status": "catalogued_not_enabled",
@@ -42,10 +60,19 @@
       "id": "nodesradar-v2ray",
       "name": "NodesRadar — V2Ray subscription",
       "kind": "subscription",
-      "format": ["v2ray-base64"],
+      "format": [
+        "v2ray-base64"
+      ],
       "url": "https://radarhub.top/v2ray.txt",
       "repository": "https://github.com/nodesradar/nodesradar-en",
-      "protocols": ["VLESS", "VMess", "Shadowsocks", "Trojan", "Hysteria2", "AnyTLS"],
+      "protocols": [
+        "VLESS",
+        "VMess",
+        "Shadowsocks",
+        "Trojan",
+        "Hysteria2",
+        "AnyTLS"
+      ],
       "update_claim": "Every 6 hours",
       "trust": "untrusted_public_operators",
       "status": "catalogued_not_enabled",
@@ -56,14 +83,68 @@
       "id": "pawdroid-free-servers",
       "name": "Pawdroid Free-servers subscription",
       "kind": "subscription",
-      "format": ["v2ray-base64"],
+      "format": [
+        "v2ray-base64"
+      ],
       "url": "https://raw.githubusercontent.com/Pawdroid/Free-servers/main/sub",
       "repository": "https://github.com/Pawdroid/Free-servers",
-      "protocols": ["VLESS", "VMess", "Shadowsocks", "Trojan"],
+      "protocols": [
+        "VLESS",
+        "VMess",
+        "Shadowsocks",
+        "Trojan"
+      ],
       "update_claim": "Approximately every 6 hours",
       "trust": "untrusted_public_operators",
       "status": "catalogued_not_enabled",
       "validation": "Repository publishes public nodes and explicitly notes that nodes can become unavailable; no operator privacy assurance.",
+      "auto_connect": false
+    },
+    {
+      "id": "bin-network-free-vpn-configs",
+      "name": "BIN Network — verified public catalog",
+      "kind": "subscription",
+      "format": [
+        "text-uri",
+        "VLESS/VMess/Trojan/Shadowsocks/Hysteria2"
+      ],
+      "url": "https://raw.githubusercontent.com/BIN-Network/Free-VPN-Configs/main/catalog/all.txt",
+      "repository": "https://github.com/BIN-Network/Free-VPN-Configs",
+      "protocols": [
+        "VLESS",
+        "VMess",
+        "Trojan",
+        "Shadowsocks",
+        "Hysteria2"
+      ],
+      "update_claim": "Every 20 minutes; each published route has a stated verification timestamp and expiry window",
+      "trust": "untrusted_public_operators",
+      "status": "catalogued_not_enabled",
+      "validation": "Repository documents repeated live-core checks and a short expiry window; its own documentation says verification does not guarantee anonymity, safety or future availability.",
+      "auto_connect": false
+    },
+    {
+      "id": "radikal-free-v2ray-configs",
+      "name": "0xRadikal Free V2Ray Configs",
+      "kind": "subscription",
+      "format": [
+        "text-uri",
+        "v2ray-base64",
+        "clash-yaml"
+      ],
+      "url": "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/top100.txt",
+      "repository": "https://github.com/0xRadikal/Free-v2ray-Configs",
+      "protocols": [
+        "VLESS",
+        "VMess",
+        "Shadowsocks",
+        "Trojan",
+        "Hysteria2"
+      ],
+      "update_claim": "Every 15 minutes (as claimed by repository)",
+      "trust": "untrusted_public_operators",
+      "status": "catalogued_not_enabled",
+      "validation": "Repository describes client-level request checks and health buckets; independent operator/privacy verification has not been established.",
       "auto_connect": false
     }
   ]
