@@ -13,14 +13,36 @@ A family-oriented, open-source VPN client project targeting Android and Windows 
 - Do not silently route family members through unknown public proxies.
 - Minimize telemetry and never log browsing destinations.
 
+## Current app shell
+
+The Flutter interface now has three sections:
+
+1. **Connection** — clearly shows that the tunnel engine is not implemented and keeps connection disabled.
+2. **Subscription Sources** — lists catalogued sources as inactive; fetching and parsing are not yet enabled.
+3. **Server Finder** — an honest empty state; no fabricated ping, speed, country, or server records.
+
+These screens are a user-interface foundation only. They do not establish a VPN connection or perform live server checks.
+
+## Automated Android build
+
+GitHub Actions workflow: [Flutter Android CI](.github/workflows/flutter-android.yml).
+
+On pushes and pull requests to `main`, the workflow:
+- Sets up Flutter and Java.
+- Generates the Android platform folder if it is missing.
+- Runs `flutter pub get`, `flutter analyze`, and `flutter test`.
+- Builds a debug APK and uploads it as a workflow artifact.
+
+The APK is available from the successful workflow run's **Artifacts** section. A successful CI build is not evidence that the VPN tunnel works.
+
 ## Planned milestones
 
-1. Flutter application foundation and Persian UI.
-2. Secure native tunnel integration for Android and Windows.
-3. Server-source format, health checks, and configuration validation.
+1. Flutter application foundation, Persian UI, widget tests, and automated Android build.
+2. Safe parsers and normalized server configuration model with unit tests.
+3. Secure native tunnel integration for Android and Windows.
 4. Server Finder: aggregate public feeds, deduplicate nodes, test latency/connectivity, resolve country, and let the user choose manually.
-4. DNS leak protection, kill switch where supported, and privacy review.
-5. Reproducible builds and device testing.
+5. DNS leak protection, kill switch where supported, and privacy review.
+6. Reproducible release builds and device testing.
 
 ## Important limitations
 
@@ -29,6 +51,8 @@ Free cloud accounts do not provide guaranteed free VPN bandwidth. A public confi
 ## Repository layout
 
 - `lib/` — Flutter application code.
+- `test/` — widget smoke tests.
+- `.github/workflows/` — automated checks and Android build.
 - `config/` — non-secret example configuration, server-source catalog and discovery defaults.
 - `docs/` — architecture, security, build notes, [public free-server source review](docs/FREE_SERVER_SOURCES.md) and [Server Finder specification](docs/SERVER_DISCOVERY.md).
 
