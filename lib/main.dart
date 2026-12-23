@@ -670,7 +670,7 @@ class _FinderPageState extends State<_FinderPage> {
             ),
         const SizedBox(height: 10),
         FilledButton.icon(
-          onPressed: selected == null ? null : () => _connectSelected(selected),
+          onPressed: selected == null ? null : () => _connectSelected(selected!),
           icon: const Icon(Icons.link),
           label: const Text('اتصال دستی به سرور انتخاب‌شده'),
         ),
