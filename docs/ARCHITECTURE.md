@@ -7,7 +7,7 @@
 - Windows: a separately packaged tunnel service/driver integration; Flutter UI alone cannot create a system VPN tunnel.
 - Other targets: assess native VPN APIs and signing/distribution requirements individually; do not promise parity until tested.
 
-## Connection lifecycle
+## Tunnel engine decision\n\nSee [TUNNEL_ENGINE_EVALUATION.md](TUNNEL_ENGINE_EVALUATION.md) for the current Android engine candidate, GPL obligations, Windows limitations and release gates. Android is the first implementation target; Windows is a separate milestone and must not be described as a full VPN until a real system tunnel is implemented and tested.\n\n## Connection lifecycle
 
 1. Load a server profile from a trusted source or user import.
 2. Validate protocol, endpoint, certificate/public-key material and expiry.
