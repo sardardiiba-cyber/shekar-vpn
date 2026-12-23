@@ -81,6 +81,16 @@ class TunnelEngine {
     return SingBox.instance.getServerConfigs();
   }
 
+  /// Persists the user's selected profile even when the tunnel is disconnected.
+  /// The Quick Settings tile uses this active profile after app restarts.
+  Future<void> selectServerConfig(SingBoxServerConfig server) async {
+    if (!_initialized) throw StateError('موتور VPN آماده نیست.');
+    final saved = await SingBox.instance.setActiveServerConfig(server.id);
+    if (!saved) {
+      throw StateError('ذخیرهٔ سرور انتخاب‌شده ناموفق بود.');
+    }
+  }
+
   /// The native sing-box profile store persists the last active profile
   /// across disconnects and app restarts; Quick Settings uses this profile.
   Future<SingBoxServerConfig?> getActiveServerConfig() async {
