@@ -18,6 +18,7 @@ A family-oriented, open-source VPN client project targeting Android and Windows 
 1. Flutter application foundation and Persian UI.
 2. Secure native tunnel integration for Android and Windows.
 3. Server-source format, health checks, and configuration validation.
+4. Server Finder: aggregate public feeds, deduplicate nodes, test latency/connectivity, resolve country, and let the user choose manually.
 4. DNS leak protection, kill switch where supported, and privacy review.
 5. Reproducible builds and device testing.
 
@@ -28,8 +29,8 @@ Free cloud accounts do not provide guaranteed free VPN bandwidth. A public confi
 ## Repository layout
 
 - `lib/` — Flutter application code.
-- `config/` — non-secret example configuration, server-source catalog and schema.
-- `docs/` — architecture, security, build notes and [public free-server source review](docs/FREE_SERVER_SOURCES.md).
+- `config/` — non-secret example configuration, server-source catalog and discovery defaults.
+- `docs/` — architecture, security, build notes, [public free-server source review](docs/FREE_SERVER_SOURCES.md) and [Server Finder specification](docs/SERVER_DISCOVERY.md).
 
 ## License
 
