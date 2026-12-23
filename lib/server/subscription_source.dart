@@ -20,6 +20,11 @@ class SubscriptionSource {
 /// YAML and sing-box JSON sources remain catalogued but deliberately disabled.
 final enabledSubscriptionSources = <SubscriptionSource>[
   SubscriptionSource(
+    id: 'shadowshare-free',
+    name: 'ShadowShare — Free public nodes',
+    uri: Uri.parse('https://sub.shadowsharing.com/sub'),
+  ),
+  SubscriptionSource(
     id: 'barabama-freenodes-merged',
     name: 'Barabama FreeNodes (Clash YAML)',
     uri: Uri.parse('https://raw.githubusercontent.com/Barabama/FreeNodes/main/nodes/merged.yaml'),
