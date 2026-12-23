@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:sing_box/sing_box.dart';
 import 'server/subscription_source.dart';
+import 'server/server_catalog.dart';
 import 'tunnel/tunnel_engine.dart';
 
 Future<void> main() async {
@@ -99,47 +100,95 @@ class _HomePageState extends State<HomePage> {
       );
 }
 
-class _ConnectPage extends StatelessWidget {
+class _ConnectPage extends StatefulWidget {
   const _ConnectPage();
 
-  Future<void> _connect(BuildContext context) async {
-    final controller = TextEditingController();
-    final link = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('افزودن لینک سرور'),
-        content: TextField(
-          controller: controller,
-          minLines: 2,
-          maxLines: 5,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: const InputDecoration(
-            hintText: 'لینک VLESS، VMess، Trojan، Shadowsocks و موارد پشتیبانی‌شده',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('انصراف'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('ادامه'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (link == null || link.isEmpty || !context.mounted) return;
+  @override
+  State<_ConnectPage> createState() => _ConnectPageState();
+}
 
+class _ConnectPageState extends State<_ConnectPage> {
+  List<SingBoxServerConfig> _servers = [];
+  final Map<String, SingBoxPingResult> _tests = {};
+  String? _selectedId;
+  bool _loading = false;
+  bool _testing = false;
+  StreamSubscription<SingBoxPingResult>? _testSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _discover();
+  }
+
+  @override
+  void dispose() {
+    _testSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _discover({bool force = false}) async {
+    if (!mounted) return;
+    setState(() => _loading = true);
+    try {
+      await ServerCatalog.refresh(force: force);
+      await _loadServers();
+      if (_servers.isNotEmpty) await _testAll();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('دریافت خودکار سرورها کامل نشد؛ بعداً دوباره تلاش کن.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadServers() async {
+    final servers = await ServerCatalog.servers();
+    if (!mounted) return;
+    setState(() {
+      _servers = servers;
+      if (_selectedId != null && !servers.any((s) => s.id == _selectedId)) {
+        _selectedId = null;
+      }
+    });
+  }
+
+  Future<void> _testAll() async {
+    if (_testing || _servers.isEmpty) return;
+    await _testSubscription?.cancel();
+    setState(() {
+      _testing = true;
+      _tests.clear();
+    });
+    try {
+      _testSubscription = TunnelEngine.instance.testServers(
+        _servers.take(100),
+      ).listen(
+        (result) {
+          if (mounted) setState(() => _tests[result.serverId ?? ''] = result);
+        },
+        onError: (_) {
+          if (mounted) setState(() => _testing = false);
+        },
+        onDone: () {
+          if (mounted) setState(() => _testing = false);
+        },
+      );
+    } catch (_) {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  Future<void> _connectSelected(SingBoxServerConfig server) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('هشدار امنیتی سرور'),
+        title: const Text('هشدار سرور عمومی'),
         content: const Text(
-          'اپراتور سرور ناشناس ممکن است اطلاعات اتصال و مقصدهای ترافیک را مشاهده کند. برای حساب‌های بانکی، ایمیل و اطلاعات حساس از سرورهای عمومی استفاده نکن.',
+          'اپراتور این سرور ناشناس است. از آن برای بانک، ایمیل یا اطلاعات حساس استفاده نکن. آیا اتصال را شروع می‌کنی؟',
           style: TextStyle(height: 1.8),
         ),
         actions: [
@@ -154,146 +203,150 @@ class _ConnectPage extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
-
+    if (confirmed != true || !mounted) return;
     try {
-      await TunnelEngine.instance.connect(link);
-      if (context.mounted) {
+      await TunnelEngine.instance.connectServer(server);
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تونل VPN برقرار شد. عبور واقعی ترافیک باید جداگانه بررسی شود.')),
+          const SnackBar(content: Text('درخواست اتصال ارسال شد؛ عبور واقعی ترافیک باید جداگانه بررسی شود.')),
         );
       }
     } catch (_) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('اتصال برقرار نشد؛ لینک، مجوز VPN یا دسترسی سرور را بررسی کن.')),
+          const SnackBar(content: Text('اتصال برقرار نشد؛ سرور ممکن است از دسترس خارج شده باشد.')),
         );
       }
-    }
-  }
-
-  Future<void> _disconnect(BuildContext context) async {
-    try {
-      await TunnelEngine.instance.disconnect();
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('قطع اتصال کامل نشد؛ وضعیت VPN گوشی را بررسی کن.')),
-        );
-      }
-    }
-  }
-
-  String _statusLabel(String? status) {
-    switch (status) {
-      case 'connected':
-        return 'تونل برقرار است';
-      case 'connecting':
-        return 'در حال برقراری تونل…';
-      case 'disconnecting':
-        return 'در حال قطع اتصال…';
-      case 'disconnected':
-        return 'قطع';
-      default:
-        return 'وضعیت هنوز دریافت نشده';
     }
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder(
-        stream: TunnelEngine.instance.isInitialized
-            ? TunnelEngine.instance.watchStatus()
-            : null,
-        initialData: TunnelEngine.instance.isInitialized
-            ? TunnelEngine.instance.status
-            : null,
-        builder: (context, snapshot) {
-          final status = snapshot.data?.name;
-          final connected = status == 'connected';
-          final busy = status == 'connecting' || status == 'disconnecting';
-          final ready = TunnelEngine.instance.isInitialized;
-
-          return ListView(
-            padding: const EdgeInsets.all(22),
-            children: [
-              const SizedBox(height: 22),
-              Center(
-                child: Container(
-                  width: 132,
-                  height: 132,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _mint.withValues(alpha: .10),
-                    border: Border.all(color: _mint.withValues(alpha: .65), width: 2),
-                  ),
-                  child: Icon(
-                    connected ? Icons.shield_rounded : Icons.shield_outlined,
-                    size: 70,
-                    color: connected ? _mint : Colors.white54,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 25),
-              const Text(
-                'اینترنت امن‌تر، با کنترل خودت',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'لینک سرور را خودت وارد و اتصال را با تأیید آگاهانه شروع می‌کنی. هیچ سرور عمومی خودکار انتخاب نمی‌شود.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70, height: 1.9),
-              ),
-              const SizedBox(height: 24),
-              _InfoTile(
-                icon: Icons.settings_ethernet,
-                title: 'موتور اتصال',
-                subtitle: ready
-                    ? _statusLabel(status)
-                    : (TunnelEngine.instance.initializationError ?? 'در دسترس نیست'),
-                color: ready ? _mint : Colors.orangeAccent,
-              ),
-              const SizedBox(height: 12),
-              const _InfoTile(
-                icon: Icons.verified_user_outlined,
-                title: 'حالت امنیتی',
-                subtitle: 'اتصال دستی؛ هشدار پیش از استفاده از سرور ناشناس',
-              ),
-              const SizedBox(height: 22),
-              FilledButton.icon(
-                onPressed: !ready || busy
+  Widget build(BuildContext context) {
+    SingBoxServerConfig? selected;
+    for (final server in _servers) {
+      if (server.id == _selectedId) selected = server;
+    }
+    return StreamBuilder(
+      stream: TunnelEngine.instance.isInitialized
+          ? TunnelEngine.instance.watchStatus()
+          : null,
+      initialData: TunnelEngine.instance.isInitialized
+          ? TunnelEngine.instance.status
+          : null,
+      builder: (context, statusSnapshot) {
+        final status = statusSnapshot.data?.name;
+        final connected = status == 'connected';
+        final busy = status == 'connecting' || status == 'disconnecting';
+        return ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            const Text('اتصال امن‌تر، با کنترل خودت',
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            const Text(
+              'منابع سرور به‌صورت خودکار دریافت و سرورها آزمایش می‌شوند. انتخاب و اتصال نهایی همچنان با خودت است.',
+              style: TextStyle(color: Colors.white70, height: 1.8),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 58,
+              child: FilledButton.icon(
+                onPressed: busy || !TunnelEngine.instance.isInitialized
                     ? null
                     : connected
-                        ? () => _disconnect(context)
-                        : () => _connect(context),
-                icon: Icon(connected ? Icons.stop_circle_outlined : Icons.link),
-                label: Text(
-                  busy
-                      ? 'لطفاً صبر کن…'
-                      : connected
-                          ? 'قطع اتصال VPN'
-                          : 'وارد کردن لینک و اتصال',
-                ),
+                        ? () => TunnelEngine.instance.disconnect()
+                        : selected == null
+                            ? null
+                            : () => _connectSelected(selected!),
+                icon: Icon(connected ? Icons.stop_circle : Icons.power_settings_new),
+                label: Text(busy
+                    ? 'در حال تغییر وضعیت…'
+                    : connected
+                        ? 'قطع اتصال VPN'
+                        : 'اتصال به سرور انتخاب‌شده'),
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
+                  textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                 ),
               ),
-              const SizedBox(height: 14),
-              const _WarningCard(
-                text: 'نمایش وضعیت «متصل» یعنی سرویس تونل راه‌اندازی شده است؛ هنوز تضمین نمی‌کند که همهٔ سایت‌ها و DNS بدون نشت کار می‌کنند. این موارد باید جداگانه آزمایش شوند.',
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _loading ? null : () => _discover(force: true),
+                    icon: _loading
+                        ? const SizedBox(width: 17, height: 17,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.cloud_download_outlined),
+                    label: const Text('دریافت دوباره سرورها'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _testing ? null : _testAll,
+                    icon: const Icon(Icons.speed),
+                    label: Text(_testing ? 'در حال پینگ…' : 'آزمایش مجدد پینگ'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const _WarningCard(
+              text: 'سرورهای عمومی قابل‌اعتماد فرض نمی‌شوند. پینگ موفق فقط پاسخ‌گرفتن درخواست آزمایشی را نشان می‌دهد و تضمین امنیت یا عبور کامل ترافیک نیست.',
+            ),
+            const SizedBox(height: 12),
+            Text('سرورها: ${_servers.length}  •  آزمایش‌شده: ${_tests.length}',
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+            if (_loading && _servers.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
               ),
-              const SizedBox(height: 14),
-              const Center(
-                child: Text(
-                  'نسخهٔ توسعه‌ای • اتصال واقعی اندروید در مرحلهٔ آزمایش است',
-                  style: TextStyle(fontSize: 11, color: Colors.white54),
+            if (_servers.isEmpty && !_loading)
+              const Padding(
+                padding: EdgeInsets.all(22),
+                child: Text('هنوز سروری دریافت نشده است. دکمهٔ دریافت دوباره را بزن.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70)),
+              ),
+            for (final server in _servers)
+              Card(
+                color: _panel,
+                child: RadioListTile<String>(
+                  value: server.id,
+                  groupValue: _selectedId,
+                  onChanged: (value) => setState(() => _selectedId = value),
+                  title: Text(server.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${server.protocol} • ${server.server}:${server.port}'),
+                      Text(
+                        _tests[server.id] == null
+                            ? 'در انتظار نتیجهٔ پینگ'
+                            : _tests[server.id]!.success
+                                ? 'پاسخ پروکسی: ${_tests[server.id]!.ping} میلی‌ثانیه'
+                                : 'پاسخ نگرفت',
+                        style: TextStyle(
+                          color: _tests[server.id] == null
+                              ? Colors.white54
+                              : _tests[server.id]!.success
+                                  ? _mint
+                                  : Colors.orangeAccent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  activeColor: _mint,
                 ),
               ),
-            ],
-          );
-        },
-      );
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _SourcesPage extends StatefulWidget {
@@ -304,72 +357,50 @@ class _SourcesPage extends StatefulWidget {
 }
 
 class _SourcesPageState extends State<_SourcesPage> {
-  final _fetcher = SubscriptionSourceFetcher();
-  final Map<String, int> _counts = {};
-  final Map<String, String> _errors = {};
   bool _loading = false;
 
   @override
-  void dispose() {
-    _fetcher.close();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _refresh();
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh({bool force = true}) async {
     if (_loading) return;
-    setState(() {
-      _loading = true;
-      _counts.clear();
-      _errors.clear();
-    });
-
-    for (final source in enabledSubscriptionSources) {
-      if (!mounted) return;
-      try {
-        final result = await _fetcher.fetch(source);
-        if (!mounted) return;
-        final previous = (await TunnelEngine.instance.getServerConfigs())
-            .where((server) => server.subscriptionId == source.id)
-            .toList();
-        final imported = await TunnelEngine.instance.importSubscriptionContent(
-          result.rawContent,
-          subscriptionId: source.id,
-        );
-        if (imported.isNotEmpty) {
-          for (final oldServer in previous) {
-            await SingBox.instance.removeServerConfig(oldServer.id);
-          }
-          if (!mounted) return;
-          setState(() => _counts[source.id] = imported.length);
-        } else {
-          if (!mounted) return;
-          setState(() => _errors[source.id] = 'در این منبع کانفیگ قابل‌استفاده‌ای پیدا نشد؛ فهرست قبلی حفظ شد.');
-        }
-      } on SubscriptionFetchException catch (error) {
-        if (!mounted) return;
-        setState(() => _errors[source.id] = error.message);
-      } catch (_) {
-        if (!mounted) return;
-        setState(() => _errors[source.id] = 'واردکردن این فهرست در موتور VPN ناموفق بود.');
-      }
+    setState(() => _loading = true);
+    try {
+      await ServerCatalog.refresh(force: force);
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
-
-    if (mounted) setState(() => _loading = false);
   }
 
   @override
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          const Text('منابع اشتراک', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+          const Text('منابع اشتراک',
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text(
-            'با فشردن دکمهٔ زیر، فهرست‌های متنی پشتیبانی‌شده دریافت و لینک‌های قابل‌خواندن استخراج می‌شوند. هیچ سروری خودکار متصل نمی‌شود.',
+            'با اجرای برنامه، دریافت منابع پشتیبانی‌شده به‌صورت خودکار آغاز می‌شود. برای به‌روزرسانی دوباره از دکمهٔ زیر استفاده کن.',
             style: TextStyle(color: Colors.white70, height: 1.8),
           ),
           const SizedBox(height: 14),
+          SizedBox(
+            height: 54,
+            child: FilledButton.icon(
+              onPressed: _loading ? null : () => _refresh(force: true),
+              icon: _loading
+                  ? const SizedBox(width: 18, height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.refresh),
+              label: Text(_loading ? 'در حال دریافت خودکار منابع…' : 'به‌روزرسانی همهٔ منابع'),
+            ),
+          ),
+          const SizedBox(height: 12),
           const _WarningCard(
-            text: 'کانفیگ‌های عمومی ناشناس و غیرقابل‌اعتمادند. دریافت و شمارش آن‌ها به معنی سالم بودن، امن بودن یا قابل‌اتصال بودن نیست.',
+            text: 'منابع عمومی ناشناس‌اند. دریافت کانفیگ به معنی سالم یا امن بودن سرور نیست و هیچ سروری خودکار متصل نمی‌شود.',
           ),
           const SizedBox(height: 12),
           for (final source in enabledSubscriptionSources)
@@ -382,42 +413,30 @@ class _SourcesPageState extends State<_SourcesPage> {
                 ),
                 title: Text(source.name),
                 subtitle: Text(
-                  _errors.containsKey(source.id)
-                      ? _errors[source.id]!
-                      : _counts.containsKey(source.id)
-                          ? 'لینک‌های قابل‌تجزیه: ${_counts[source.id]} • هنوز آزمایش اتصال نشده'
-                          : 'هنوز دریافت نشده',
+                  ServerCatalog.sourceErrors.containsKey(source.id)
+                      ? ServerCatalog.sourceErrors[source.id]!
+                      : ServerCatalog.sourceCounts.containsKey(source.id)
+                          ? 'دریافت و افزودن: ${ServerCatalog.sourceCounts[source.id]} سرور'
+                          : _loading ? 'در حال بررسی منبع…' : 'هنوز نتیجه‌ای ثبت نشده',
                   style: const TextStyle(color: Colors.white60),
                 ),
                 trailing: Icon(
-                  _errors.containsKey(source.id)
+                  ServerCatalog.sourceErrors.containsKey(source.id)
                       ? Icons.error_outline
-                      : _counts.containsKey(source.id)
+                      : ServerCatalog.sourceCounts.containsKey(source.id)
                           ? Icons.check_circle_outline
                           : Icons.hourglass_empty,
-                  color: _errors.containsKey(source.id)
+                  color: ServerCatalog.sourceErrors.containsKey(source.id)
                       ? Colors.orangeAccent
-                      : _counts.containsKey(source.id)
+                      : ServerCatalog.sourceCounts.containsKey(source.id)
                           ? _mint
                           : Colors.white38,
                 ),
               ),
             ),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _loading ? null : _refresh,
-            icon: _loading
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh),
-            label: Text(_loading ? 'در حال دریافت فهرست‌ها…' : 'دریافت و به‌روزرسانی منابع'),
-          ),
-          const SizedBox(height: 8),
           const Text(
-            'فعلاً فقط فهرست‌های متنی V2Ray و لینک‌های اشتراک خوانده می‌شوند. منابع YAML مربوط به Clash و فایل‌های JSON مربوط به sing-box تا زمان پیاده‌سازی مبدل اختصاصی غیرفعال می‌مانند.',
+            'منابعی که قالب آن‌ها در موتور فعلی قابل‌خواندن نیست، به‌عنوان منبع موفق شمرده نمی‌شوند. تعداد نمایش‌داده‌شده، تعداد پروفایل‌های واردشده است نه تعداد سرورهای سالم.',
             style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.7),
           ),
         ],
@@ -442,7 +461,21 @@ class _FinderPageState extends State<_FinderPage> {
   @override
   void initState() {
     super.initState();
-    _loadServers();
+    _discover();
+  }
+
+  Future<void> _discover() async {
+    try {
+      await ServerCatalog.refresh();
+      await _loadServers();
+      if (_servers.isNotEmpty) await _testAll();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('دریافت خودکار سرورها کامل نشد.')),
+        );
+      }
+    }
   }
 
   @override
@@ -568,6 +601,16 @@ class _FinderPageState extends State<_FinderPage> {
           style: TextStyle(color: Colors.white70, height: 1.8),
         ),
         const SizedBox(height: 14),
+        SizedBox(
+          height: 58,
+          child: FilledButton.icon(
+            onPressed: selected == null ? null : () => _connectSelected(selected!),
+            icon: const Icon(Icons.power_settings_new),
+            label: const Text('اتصال به سرور انتخاب‌شده',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          ),
+        ),
+        const SizedBox(height: 12),
         const _WarningCard(
           text: 'موفقیت آزمایش فقط نشان می‌دهد درخواست آزمایشی از مسیر پروکسی پاسخ گرفته است؛ به معنی امن یا قابل‌اعتماد بودن اپراتور نیست.',
         ),
@@ -668,12 +711,6 @@ class _FinderPageState extends State<_FinderPage> {
                 activeColor: _mint,
               ),
             ),
-        const SizedBox(height: 10),
-        FilledButton.icon(
-          onPressed: selected == null ? null : () => _connectSelected(selected!),
-          icon: const Icon(Icons.link),
-          label: const Text('اتصال دستی به سرور انتخاب‌شده'),
-        ),
         const SizedBox(height: 8),
         const Text(
           'کشور و سرعت دانلود هنوز اندازه‌گیری نمی‌شوند؛ برای جلوگیری از نمایش اطلاعات حدسی، فعلاً فقط نتیجه و زمان پاسخ آزمون پروکسی نشان داده می‌شود.',
