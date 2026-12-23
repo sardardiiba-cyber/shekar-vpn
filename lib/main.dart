@@ -164,6 +164,19 @@ class _ConnectPageState extends State<_ConnectPage> {
     });
   }
 
+  Future<void> _selectServer(SingBoxServerConfig server) async {
+    setState(() => _selectedId = server.id);
+    try {
+      await TunnelEngine.instance.selectServerConfig(server);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ذخیرهٔ سرور انتخاب‌شده انجام نشد؛ دوباره تلاش کن.')),
+        );
+      }
+    }
+  }
+
   Future<void> _testAll() async {
     if (_testing || _servers.isEmpty) return;
     await _testSubscription?.cancel();
@@ -363,7 +376,11 @@ class _ConnectPageState extends State<_ConnectPage> {
                 child: RadioListTile<String>(
                   value: server.id,
                   groupValue: _selectedId,
-                  onChanged: (value) => setState(() => _selectedId = value),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    final chosen = _servers.firstWhere((server) => server.id == value);
+                    _selectServer(chosen);
+                  },
                   title: Text(server.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -566,6 +583,19 @@ class _FinderPageState extends State<_FinderPage> {
     if (mounted) setState(() => _testing = false);
   }
 
+  Future<void> _selectServer(SingBoxServerConfig server) async {
+    setState(() => _selectedId = server.id);
+    try {
+      await TunnelEngine.instance.selectServerConfig(server);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ذخیرهٔ سرور انتخاب‌شده انجام نشد؛ دوباره تلاش کن.')),
+        );
+      }
+    }
+  }
+
   Future<void> _testAll() async {
     if (_testing || _servers.isEmpty) return;
     await _testSubscription?.cancel();
@@ -733,7 +763,11 @@ class _FinderPageState extends State<_FinderPage> {
               child: RadioListTile<String>(
                 value: server.id,
                 groupValue: _selectedId,
-                onChanged: (value) => setState(() => _selectedId = value),
+                onChanged: (value) {
+                    if (value == null) return;
+                    final chosen = _servers.firstWhere((server) => server.id == value);
+                    _selectServer(chosen);
+                  },
                 title: Text(server.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
