@@ -16,6 +16,16 @@
 5. Report Connected only after the OS tunnel and traffic probe both succeed.
 6. On failure, stop the tunnel and report Disconnected; never display a fake success state.
 
+## Server discovery and selection
+
+- Keep the existing curated subscription catalog and a separate Server Finder view; both feed one normalized server model and one tunnel engine.
+- Discover nodes only from explicitly configured public feeds or user-imported sources.
+- Parse supported formats safely, deduplicate, preserve source attribution, and mark public nodes untrusted.
+- Measure protocol-aware proxy latency and real proxied HTTP connectivity; ICMP ping is supplemental only. Measure download speed only after explicit user action because it consumes data.
+- Resolve country with a licensed local GeoIP database; show unknown rather than guessing.
+- Require manual user selection and confirmation. No auto-connect to public nodes.
+- ShadowShare is a candidate source adapter, not an available API yet: its public GitHub README does not document a machine-readable feed or API. Do not scrape private app endpoints.
+
 ## Free infrastructure reality
 
 The client can be free and open source. VPN server compute and bandwidth are separate costs. Free tiers may be limited, change terms, sleep, or be withdrawn. This project will not scrape random proxy lists or claim unlimited free service.
