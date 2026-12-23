@@ -11,6 +11,28 @@
   },
   "sources": [
     {
+      "id": "shadowshare-free",
+      "name": "ShadowShare — Free public subscription",
+      "kind": "subscription",
+      "format": [
+        "text-uri",
+        "base64-subscription"
+      ],
+      "url": "https://sub.shadowsharing.com/sub",
+      "repository": "https://github.com/Pawdroid/Free-servers",
+      "protocols": [
+        "VLESS",
+        "VMess",
+        "Shadowsocks",
+        "Trojan"
+      ],
+      "update_claim": "Published as a Cloudflare backup subscription by the ShadowShare/Pawdroid project; availability may vary",
+      "trust": "untrusted_public_operators",
+      "status": "enabled",
+      "validation": "Publicly documented subscription URL. Nodes are third-party operated and are not security-verified by this app.",
+      "auto_connect": false
+    },
+    {
       "id": "barabama-freenodes-merged",
       "name": "Barabama FreeNodes — merged subscription",
       "kind": "subscription",
