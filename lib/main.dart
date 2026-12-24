@@ -208,7 +208,6 @@ class _HomePageState extends State<HomePage> {
         final connected = status == 'connected';
         final transition = status == 'connecting' || status == 'disconnecting';
         final waiting = busy || transition;
-        final dedicatedChosen = selected?.subscriptionId == dedicatedSource;
         return Scaffold(
           appBar: AppBar(centerTitle: true,
             title: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.shield_rounded, color: mint), SizedBox(width: 8), Text('شِکَر VPN', style: TextStyle(fontWeight: FontWeight.w800))]),
