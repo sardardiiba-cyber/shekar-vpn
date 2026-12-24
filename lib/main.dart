@@ -57,6 +57,9 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _restore() async {
     await _load();
+    // Widget tests and unsupported platforms must not trigger network feed
+    // refreshes before the native Android tunnel engine is initialized.
+    if (!TunnelEngine.instance.isInitialized) return;
     final active = await TunnelEngine.instance.getActiveServerConfig();
     if (mounted && active != null) setState(() { selected = active; _split([...dedicated, ...publicServers, active]); });
     await _refresh(showMessage: false);
