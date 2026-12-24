@@ -2,30 +2,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shekar_vpn/main.dart';
 
 void main() {
-  testWidgets('shows the three main sections', (tester) async {
+  testWidgets('shows the simplified Persian VPN home screen', (tester) async {
     await tester.pumpWidget(const ShekarVpnApp());
+    await tester.pump();
 
     expect(find.text('شِکَر VPN'), findsOneWidget);
     expect(find.text('اتصال'), findsOneWidget);
-    expect(find.text('منابع اشتراک'), findsAtLeastNWidgets(1));
-    expect(find.text('شکارچی سرور'), findsOneWidget);
+    expect(find.text('سرور اختصاصی'), findsOneWidget);
+    expect(find.text('سرورهای عمومی'), findsOneWidget);
+    expect(find.text('آخرین سرور: هنوز انتخاب نشده'), findsOneWidget);
   });
 
-  testWidgets('connect page offers automatic discovery and a prominent connect action',
-      (tester) async {
+  testWidgets('keeps advanced actions inside the overflow menu', (tester) async {
     await tester.pumpWidget(const ShekarVpnApp());
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
 
-    expect(find.text('اتصال به سرور انتخاب‌شده'), findsOneWidget);
-    expect(find.text('دریافت دوباره سرورها'), findsOneWidget);
-  });
-
-  testWidgets('sources page announces automatic refresh', (tester) async {
-    await tester.pumpWidget(const ShekarVpnApp());
-    await tester.tap(find.text('منابع اشتراک'));
-    await tester.pump(const Duration(milliseconds: 100));
-
-    expect(find.text('منابع اشتراک'), findsOneWidget);
-    expect(find.textContaining('دریافت منابع پشتیبانی‌شده به‌صورت خودکار'), findsOneWidget);
+    expect(find.byIcon(Icons.more_vert), findsOneWidget);
+    expect(find.text('منابع اشتراک'), findsNothing);
+    expect(find.text('شکارچی سرور'), findsNothing);
   });
 }
