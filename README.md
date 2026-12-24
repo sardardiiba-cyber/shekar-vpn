@@ -2,7 +2,7 @@
 
 A family-oriented, open-source VPN client project targeting Android and Windows first, with an extensible path to other platforms.
 
-> **Status: early development.** The Android app now includes a first sing-box tunnel integration and a manual share-link connection flow. It has not yet passed real-device traffic, DNS-leak, or kill-switch testing. No VPN server is bundled.
+> **Status: early development.** The Android app includes a sing-box tunnel integration. The home screen is now simplified around one connect/disconnect control and separate dedicated/public server pickers. A user can import their own dedicated server share link/config; public feeds remain explicitly untrusted. Physical-device traffic, DNS-leak, reconnect and kill-switch testing are still required. No dedicated VPN server or static IP is bundled.
 
 ## Project goals
 
@@ -15,11 +15,15 @@ A family-oriented, open-source VPN client project targeting Android and Windows 
 
 ## Current app
 
-The Flutter interface has three sections:
+The Flutter interface now has a minimal home screen:
 
-1. **Connection** — Android sing-box engine initialization, manual share-link import, an explicit warning for unknown operators, and connect/disconnect controls. Windows is not implemented yet.
-2. **Subscription Sources** — manual HTTPS refresh of selected text feeds, parsing, and import into the native sing-box profile store. Repeated refreshes replace profiles from that source only after a successful import.
-3. **Server Finder** — loads imported profiles, lets the user select one, and runs an opt-in HTTP HEAD probe through the proxy core (limited concurrency and a bounded batch). A successful probe is not a trust or privacy rating.
+- One large connect/disconnect control.
+- A dedicated-server picker for user-provided share links/configs, stored separately from public feeds.
+- A public-server picker backed by the existing source catalog, with proxy-path latency checks and an explicit untrusted-operator warning.
+- The last selected profile is restored from the native sing-box profile store after app restarts.
+- Advanced refresh, re-test and Android Quick Settings actions are tucked into the overflow menu.
+
+Windows is not implemented yet.
 
 The Android tunnel integration and discovery UI are early implementations, not a verified release. Real-device traffic, DNS, IPv4/IPv6, reconnect and kill-switch behaviour remain unverified. Country and download speed are not shown because those measurements are not implemented. A connected service state or successful proxy probe does not prove that all traffic and DNS are correctly routed.
 
