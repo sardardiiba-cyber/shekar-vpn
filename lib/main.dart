@@ -1,11 +1,13 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:sing_box/sing_box.dart';
-import 'server/subscription_source.dart';
 import 'server/server_catalog.dart';
 import 'tunnel/tunnel_engine.dart';
+
+const mint = Color(0xFF21C7A5);
+const panel = Color(0xFF151F30);
+const dedicatedSource = 'shekar-dedicated';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,821 +15,260 @@ Future<void> main() async {
   runApp(const ShekarVpnApp());
 }
 
-const _mint = Color(0xFF21C7A5);
-const _panel = Color(0xFF151F30);
-
 class ShekarVpnApp extends StatelessWidget {
   const ShekarVpnApp({super.key});
-
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'شِکَر VPN',
-        debugShowCheckedModeBanner: false,
-        locale: const Locale('fa'),
-        supportedLocales: const [Locale('fa'), Locale('en')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: _mint,
-            brightness: Brightness.dark,
-          ),
-          scaffoldBackgroundColor: const Color(0xFF0B1220),
-          appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF0B1220)),
-        ),
-        home: const HomePage(),
-      );
+    title: 'شِکَر VPN', debugShowCheckedModeBanner: false,
+    locale: const Locale('fa'), supportedLocales: const [Locale('fa'), Locale('en')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    theme: ThemeData(useMaterial3: true, brightness: Brightness.dark,
+      colorScheme: ColorScheme.fromSeed(seedColor: mint, brightness: Brightness.dark),
+      scaffoldBackgroundColor: const Color(0xFF0B1220),
+      appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF0B1220))),
+    home: const HomePage(),
+  );
 }
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
-
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  int _tab = 0;
-
-  static const _pages = [
-    _ConnectPage(),
-    _SourcesPage(),
-    _FinderPage(),
-  ];
+  List<SingBoxServerConfig> dedicated = [], publicServers = [];
+  final Map<String, SingBoxPingResult> tests = {};
+  SingBoxServerConfig? selected;
+  StreamSubscription<SingBoxPingResult>? testSubscription;
+  bool loading = false, testing = false, busy = false;
 
   @override
-  Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          appBar: AppBar(
-            centerTitle: true,
-            title: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.shield_rounded, color: _mint),
-                SizedBox(width: 8),
-                Text('شِکَر VPN', style: TextStyle(fontWeight: FontWeight.w800)),
-              ],
-            ),
-          ),
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
-                child: IndexedStack(index: _tab, children: _pages),
-              ),
-            ),
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: (value) => setState(() => _tab = value),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.power_settings_new_rounded),
-                label: 'اتصال',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.cloud_download_outlined),
-                label: 'منابع اشتراک',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.radar_rounded),
-                label: 'شکارچی سرور',
-              ),
-            ],
-          ),
-        ),
-      );
-}
-
-class _ConnectPage extends StatefulWidget {
-  const _ConnectPage();
-
+  void initState() { super.initState(); _restore(); }
   @override
-  State<_ConnectPage> createState() => _ConnectPageState();
-}
+  void dispose() { testSubscription?.cancel(); super.dispose(); }
 
-class _ConnectPageState extends State<_ConnectPage> {
-  List<SingBoxServerConfig> _servers = [];
-  final Map<String, SingBoxPingResult> _tests = {};
-  String? _selectedId;
-  bool _loading = false;
-  bool _testing = false;
-  StreamSubscription<SingBoxPingResult>? _testSubscription;
-
-  @override
-  void initState() {
-    super.initState();
-    _discover();
+  void _split(List<SingBoxServerConfig> all) {
+    final unique = <String, SingBoxServerConfig>{};
+    for (final p in all) { unique[p.id] = p; }
+    dedicated = unique.values.where((p) => p.subscriptionId == dedicatedSource).toList();
+    publicServers = unique.values.where((p) => p.subscriptionId != dedicatedSource).toList();
   }
 
-  @override
-  void dispose() {
-    _testSubscription?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _discover({bool force = false}) async {
-    if (!mounted) return;
-    setState(() => _loading = true);
-    try {
-      await ServerCatalog.refresh(force: force);
-      await _loadServers();
-      if (_servers.isNotEmpty) await _testAll();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('دریافت خودکار سرورها کامل نشد؛ بعداً دوباره تلاش کن.')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _loadServers() async {
-    final servers = await ServerCatalog.servers();
+  Future<void> _restore() async {
+    await _load();
     final active = await TunnelEngine.instance.getActiveServerConfig();
+    if (mounted && active != null) setState(() { selected = active; _split([...dedicated, ...publicServers, active]); });
+    await _refresh(showMessage: false);
+  }
+
+  Future<void> _load() async {
+    if (!TunnelEngine.instance.isInitialized) return;
+    try {
+      final all = await TunnelEngine.instance.getServerConfigs();
+      if (mounted) setState(() => _split(all));
+    } catch (_) { _toast('خواندن فهرست سرورها انجام نشد.'); }
+  }
+
+  Future<void> _refresh({bool showMessage = true}) async {
     if (!mounted) return;
-    setState(() {
-      _servers = [
-        ...servers,
-        if (active != null && !servers.any((server) => server.id == active.id))
-          active,
-      ];
-      if (active != null) {
-        _selectedId = active.id;
-      } else if (_selectedId != null &&
-          !_servers.any((server) => server.id == _selectedId)) {
-        _selectedId = null;
-      }
-    });
+    setState(() => loading = true);
+    try {
+      await ServerCatalog.refresh(force: true);
+      await _load();
+      if (publicServers.isNotEmpty) await _testPublic();
+      if (showMessage && mounted) _toast('فهرست سرورهای عمومی به‌روزرسانی شد.');
+    } catch (_) { if (showMessage) _toast('دریافت سرورهای عمومی ناموفق بود.'); }
+    finally { if (mounted) setState(() => loading = false); }
   }
 
-  Future<void> _selectServer(SingBoxServerConfig server) async {
-    setState(() => _selectedId = server.id);
+  Future<void> _testPublic() async {
+    if (testing || publicServers.isEmpty || !TunnelEngine.instance.isInitialized) return;
+    await testSubscription?.cancel();
+    setState(() { testing = true; tests.clear(); });
     try {
-      await TunnelEngine.instance.selectServerConfig(server);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ذخیرهٔ سرور انتخاب‌شده انجام نشد؛ دوباره تلاش کن.')),
-        );
-      }
-    }
-  }
-
-  Future<void> _testAll() async {
-    if (_testing || _servers.isEmpty) return;
-    await _testSubscription?.cancel();
-    setState(() {
-      _testing = true;
-      _tests.clear();
-    });
-    try {
-      _testSubscription = TunnelEngine.instance.testServers(
-        _servers.take(100),
-      ).listen(
-        (result) {
-          if (mounted) setState(() => _tests[result.serverId ?? ''] = result);
-        },
-        onError: (_) {
-          if (mounted) setState(() => _testing = false);
-        },
-        onDone: () {
-          if (mounted) setState(() => _testing = false);
-        },
+      testSubscription = TunnelEngine.instance.testServers(publicServers.take(100)).listen(
+        (r) { if (mounted) setState(() => tests[r.serverId ?? ''] = r); },
+        onError: (_) { if (mounted) setState(() => testing = false); },
+        onDone: () { if (mounted) setState(() => testing = false); },
       );
-    } catch (_) {
-      if (mounted) setState(() => _testing = false);
-    }
+    } catch (_) { if (mounted) setState(() => testing = false); }
   }
 
-  Future<void> _addQuickTile() async {
+  Future<void> _choose(SingBoxServerConfig p) async {
     try {
-      final result =
-          await TunnelEngine.instance.requestQuickSettingsTile();
+      await TunnelEngine.instance.selectServerConfig(p);
       if (!mounted) return;
-      final unsupported = result.toLowerCase().contains('unsupported');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            unsupported
-                ? 'در این نسخهٔ اندروید، افزودن خودکار در دسترس نیست. پنل بالای گوشی را باز کن، ویرایش را بزن و «شِکَر VPN» را به کلیدها اضافه کن.'
-                : 'درخواست افزودن کلید شِکَر VPN ارسال شد. اگر نمایش داده نشد، آن را از قسمت ویرایش پنل سریع اضافه کن.',
-          ),
-          duration: const Duration(seconds: 6),
-        ),
-      );
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('افزودن کلید سریع انجام نشد. از ویرایش پنل اعلان‌ها آن را اضافه کن.'),
-          ),
-        );
-      }
-    }
+      setState(() => selected = p);
+      Navigator.of(context).maybePop();
+    } catch (_) { _toast('ذخیره سرور انتخاب‌شده ناموفق بود.'); }
   }
 
-  Future<void> _connectSelected(SingBoxServerConfig server) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('هشدار سرور عمومی'),
-        content: const Text(
-          'اپراتور این سرور ناشناس است. از آن برای بانک، ایمیل یا اطلاعات حساس استفاده نکن. آیا اتصال را شروع می‌کنی؟',
-          style: TextStyle(height: 1.8),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('بازگشت'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('تأیید و اتصال'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+  Future<void> _addDedicated() async {
+    final c = TextEditingController();
+    final raw = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('افزودن سرور اختصاصی'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('لینک اتصال یا کانفیگ سرور اختصاصی خودت را وارد کن. اطلاعات ورود را در مخزن عمومی GitHub قرار نده.', style: TextStyle(height: 1.7)),
+        const SizedBox(height: 12),
+        TextField(controller: c, minLines: 2, maxLines: 5, decoration: const InputDecoration(hintText: 'vless://… یا vmess://… یا کانفیگ پشتیبانی‌شده', border: OutlineInputBorder())),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('افزودن')),
+      ],
+    ));
+    if (raw == null || raw.isEmpty) { c.dispose(); return; }
     try {
-      await TunnelEngine.instance.connectServer(server);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('درخواست اتصال ارسال شد؛ عبور واقعی ترافیک باید جداگانه بررسی شود.')),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('اتصال برقرار نشد؛ سرور ممکن است از دسترس خارج شده باشد.')),
-        );
-      }
+      final added = await TunnelEngine.instance.importSubscriptionContent(raw, subscriptionId: dedicatedSource);
+      if (added.isEmpty) { _toast('این لینک یا کانفیگ پشتیبانی نمی‌شود.'); return; }
+      await _load();
+      await _choose(added.first);
+      _toast('سرور اختصاصی اضافه و انتخاب شد.');
+    } catch (_) { _toast('افزودن سرور انجام نشد؛ قالب کانفیگ را بررسی کن.'); }
+    finally { c.dispose(); }
+  }
+
+  Future<void> _connect(bool connected) async {
+    if (busy) return;
+    if (connected) {
+      setState(() => busy = true);
+      try { await TunnelEngine.instance.disconnect(); }
+      catch (_) { _toast('قطع اتصال ناموفق بود.'); }
+      finally { if (mounted) setState(() => busy = false); }
+      return;
     }
+    final p = selected;
+    if (p == null) { _toast('ابتدا یک سرور اختصاصی یا عمومی انتخاب کن.'); return; }
+    if (p.subscriptionId != dedicatedSource) {
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('هشدار سرور عمومی'),
+        content: const Text('اپراتور این سرور عمومی ممکن است ناشناس باشد. برای بانک، ایمیل و اطلاعات حساس از آن استفاده نکن. ادامه می‌دهی؟', style: TextStyle(height: 1.8)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('بازگشت')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ادامه و اتصال')),
+        ],
+      ));
+      if (ok != true) return;
+    }
+    setState(() => busy = true);
+    try {
+      await TunnelEngine.instance.connectServer(p);
+      if (mounted) _toast('درخواست اتصال ارسال شد؛ عبور واقعی ترافیک باید بررسی شود.');
+    } catch (_) { if (mounted) _toast('اتصال برقرار نشد؛ سرور یا مجوز VPN را بررسی کن.'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  void _toast(String s) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  }
+
+  void _showServers(bool isDedicated) {
+    final list = isDedicated ? dedicated : publicServers;
+    showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: panel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(child: SizedBox(height: MediaQuery.of(ctx).size.height * .72,
+        child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
+          Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(4))),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: Text(isDedicated ? 'سرورهای اختصاصی' : 'سرورهای عمومی', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+            IconButton(onPressed: isDedicated ? _addDedicated : (loading ? null : _refresh), icon: Icon(isDedicated ? Icons.add_circle_outline : Icons.refresh)),
+          ]),
+          if (!isDedicated) const Align(alignment: Alignment.centerRight, child: Text('سرورهای عمومی ناشناس‌اند؛ قبل از اتصال بررسی‌شان کن.', style: TextStyle(color: Colors.white60, fontSize: 12))),
+          const SizedBox(height: 8),
+          Expanded(child: list.isEmpty
+            ? Center(child: Text(isDedicated ? 'هنوز سرور اختصاصی اضافه نکرده‌ای.' : loading ? 'در حال دریافت سرورها…' : 'فعلاً سرور عمومی وارد نشده است.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)))
+            : ListView.separated(itemCount: list.length, separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.white10),
+              itemBuilder: (context, i) {
+                final p = list[i];
+                final t = tests[p.id];
+                return ListTile(
+                  leading: Icon(selected?.id == p.id ? Icons.radio_button_checked : Icons.radio_button_off, color: selected?.id == p.id ? mint : Colors.white54),
+                  title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('${p.protocol} • ${p.server}:${p.port}\n${t == null ? 'آزمایش نشده' : t.success ? 'پاسخ پروکسی: ${t.ping} ms' : 'پاسخ آزمایشی ناموفق'}', style: const TextStyle(height: 1.6)),
+                  isThreeLine: true, onTap: () => _choose(p),
+                );
+              })),
+          if (!isDedicated && testing) const LinearProgressIndicator(minHeight: 2),
+        ]))),
+      ));
   }
 
   @override
-  Widget build(BuildContext context) {
-    SingBoxServerConfig? selected;
-    for (final server in _servers) {
-      if (server.id == _selectedId) selected = server;
-    }
-    return StreamBuilder(
-      stream: TunnelEngine.instance.isInitialized
-          ? TunnelEngine.instance.watchStatus()
-          : null,
-      initialData: TunnelEngine.instance.isInitialized
-          ? TunnelEngine.instance.status
-          : null,
-      builder: (context, statusSnapshot) {
-        final status = statusSnapshot.data?.name;
+  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl,
+    child: StreamBuilder<SingBoxConnectionStatus>(
+      stream: TunnelEngine.instance.isInitialized ? TunnelEngine.instance.watchStatus() : null,
+      initialData: TunnelEngine.instance.isInitialized ? TunnelEngine.instance.status : null,
+      builder: (context, snap) {
+        final status = snap.data?.name ?? 'disconnected';
         final connected = status == 'connected';
-        final busy = status == 'connecting' || status == 'disconnecting';
-        return ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            const Text('اتصال امن‌تر، با کنترل خودت',
-                style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            const Text(
-              'منابع سرور به‌صورت خودکار دریافت و سرورها آزمایش می‌شوند. انتخاب و اتصال نهایی همچنان با خودت است.',
-              style: TextStyle(color: Colors.white70, height: 1.8),
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 58,
-              child: FilledButton.icon(
-                onPressed: busy || !TunnelEngine.instance.isInitialized
-                    ? null
-                    : connected
-                        ? () => TunnelEngine.instance.disconnect()
-                        : selected == null
-                            ? null
-                            : () => _connectSelected(selected!),
-                icon: Icon(connected ? Icons.stop_circle : Icons.power_settings_new),
-                label: Text(busy
-                    ? 'در حال تغییر وضعیت…'
-                    : connected
-                        ? 'قطع اتصال VPN'
-                        : 'اتصال به سرور انتخاب‌شده'),
-                style: FilledButton.styleFrom(
-                  textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 48,
-              child: OutlinedButton.icon(
-                onPressed: TunnelEngine.instance.isInitialized
-                    ? _addQuickTile
-                    : null,
-                icon: const Icon(Icons.flash_on),
-                label: const Text('افزودن کلید اتصال به پنل بالای گوشی'),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _loading ? null : () => _discover(force: true),
-                    icon: _loading
-                        ? const SizedBox(width: 17, height: 17,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.cloud_download_outlined),
-                    label: const Text('دریافت دوباره سرورها'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _testing ? null : _testAll,
-                    icon: const Icon(Icons.speed),
-                    label: Text(_testing ? 'در حال پینگ…' : 'آزمایش مجدد پینگ'),
-                  ),
-                ),
+        final transition = status == 'connecting' || status == 'disconnecting';
+        final waiting = busy || transition;
+        final dedicatedChosen = selected?.subscriptionId == dedicatedSource;
+        return Scaffold(
+          appBar: AppBar(centerTitle: true,
+            title: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.shield_rounded, color: mint), SizedBox(width: 8), Text('شِکَر VPN', style: TextStyle(fontWeight: FontWeight.w800))]),
+            actions: [PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert),
+              onSelected: (v) {
+                if (v == 'refresh') _refresh();
+                if (v == 'test') _testPublic();
+                if (v == 'tile') TunnelEngine.instance.requestQuickSettingsTile().then((_) => _toast('درخواست افزودن کلید سریع ارسال شد.')).catchError((_) => _toast('افزودن کلید سریع انجام نشد.'));
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'refresh', child: Text('به‌روزرسانی سرورهای عمومی')),
+                PopupMenuItem(value: 'test', child: Text('آزمایش دوباره سرورها')),
+                PopupMenuItem(value: 'tile', child: Text('افزودن کلید به پنل سریع')),
               ],
-            ),
-            const SizedBox(height: 12),
-            const _WarningCard(
-              text: 'سرورهای عمومی قابل‌اعتماد فرض نمی‌شوند. پینگ موفق فقط پاسخ‌گرفتن درخواست آزمایشی را نشان می‌دهد و تضمین امنیت یا عبور کامل ترافیک نیست.',
-            ),
-            const SizedBox(height: 12),
-            Text('سرورها: ${_servers.length}  •  آزمایش‌شده: ${_tests.length}',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-            if (_loading && _servers.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            if (_servers.isEmpty && !_loading)
-              const Padding(
-                padding: EdgeInsets.all(22),
-                child: Text('هنوز سروری دریافت نشده است. دکمهٔ دریافت دوباره را بزن.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white70)),
-              ),
-            for (final server in _servers)
-              Card(
-                color: _panel,
-                child: RadioListTile<String>(
-                  value: server.id,
-                  groupValue: _selectedId,
-                  onChanged: (value) {
-                    if (value == null) return;
-                    final chosen = _servers.firstWhere((server) => server.id == value);
-                    _selectServer(chosen);
-                  },
-                  title: Text(server.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${server.protocol} • ${server.server}:${server.port}'),
-                      Text(
-                        _tests[server.id] == null
-                            ? 'در انتظار نتیجهٔ پینگ'
-                            : _tests[server.id]!.success
-                                ? 'پاسخ پروکسی: ${_tests[server.id]!.ping} میلی‌ثانیه'
-                                : 'پاسخ نگرفت',
-                        style: TextStyle(
-                          color: _tests[server.id] == null
-                              ? Colors.white54
-                              : _tests[server.id]!.success
-                                  ? _mint
-                                  : Colors.orangeAccent,
-                        ),
-                      ),
-                    ],
-                  ),
-                  activeColor: _mint,
-                ),
-              ),
-          ],
+            )],
+          ),
+          body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560),
+            child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+              const SizedBox(height: 8),
+              const Text('اتصال امن، ساده و سریع', textAlign: TextAlign.center, style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text(connected ? 'اتصال برقرار است' : waiting ? 'در حال تغییر وضعیت اتصال…' : 'برای شروع، سرور موردنظرت را انتخاب کن', textAlign: TextAlign.center, style: TextStyle(color: connected ? mint : Colors.white60, fontSize: 13)),
+              const SizedBox(height: 28),
+              Center(child: InkWell(onTap: waiting || !TunnelEngine.instance.isInitialized ? null : () => _connect(connected), customBorder: const CircleBorder(),
+                child: AnimatedContainer(duration: const Duration(milliseconds: 220), width: 174, height: 174,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: connected ? const Color(0xFF173E39) : const Color(0xFF142B35),
+                    border: Border.all(color: connected ? mint : mint.withValues(alpha: .65), width: 3),
+                    boxShadow: [BoxShadow(color: mint.withValues(alpha: .12), blurRadius: 28, spreadRadius: 4)]),
+                  child: Center(child: waiting ? const CircularProgressIndicator(color: mint) : Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(connected ? Icons.power_settings_new : Icons.shield_outlined, color: mint, size: 54),
+                    const SizedBox(height: 8), Text(connected ? 'قطع اتصال' : 'اتصال', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                  ])),
+                ))),
+              const SizedBox(height: 28),
+              Card(color: panel, child: ListTile(
+                leading: const CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.dns_rounded, color: mint)),
+                title: const Text('سرور اختصاصی'),
+                subtitle: Text(dedicatedChosen ? selected!.name : '${dedicated.length} سرور ذخیره‌شده', maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: const Icon(Icons.chevron_left), onTap: () => _showServers(true))),
+              const SizedBox(height: 10),
+              Card(color: panel, child: ListTile(
+                leading: const CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.public_rounded, color: mint)),
+                title: const Text('سرورهای عمومی'),
+                subtitle: Text('${publicServers.length} سرور • ${testing ? 'در حال آزمایش' : 'آماده انتخاب'}'),
+                trailing: const Icon(Icons.chevron_left), onTap: () => _showServers(false))),
+              const SizedBox(height: 14),
+              Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
+                child: Row(children: [
+                  Icon(connected ? Icons.verified_user : Icons.info_outline, color: connected ? mint : Colors.white54),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(selected == null ? 'آخرین سرور: هنوز انتخاب نشده' : 'آخرین سرور انتخاب‌شده: ${selected!.name}', maxLines: 2, style: const TextStyle(color: Colors.white70, height: 1.6, fontSize: 12))),
+                ])),
+              if (!TunnelEngine.instance.isInitialized) ...[
+                const SizedBox(height: 12),
+                Text(TunnelEngine.instance.initializationError ?? 'موتور VPN آماده نیست.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.orangeAccent)),
+              ],
+              const SizedBox(height: 16),
+              const Text('سرورهای عمومی توسط اپراتورهای ناشناس اداره می‌شوند. پینگ مناسب به‌تنهایی تضمین امنیت یا حفظ حریم خصوصی نیست.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.7)),
+            ]),
+          ))),
         );
       },
-    );
-  }
-}
-
-class _SourcesPage extends StatefulWidget {
-  const _SourcesPage();
-
-  @override
-  State<_SourcesPage> createState() => _SourcesPageState();
-}
-
-class _SourcesPageState extends State<_SourcesPage> {
-  bool _loading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh({bool force = true}) async {
-    if (_loading) return;
-    setState(() => _loading = true);
-    try {
-      await ServerCatalog.refresh(force: force);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          const Text('منابع اشتراک',
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          const Text(
-            'با اجرای برنامه، دریافت منابع پشتیبانی‌شده به‌صورت خودکار آغاز می‌شود. برای به‌روزرسانی دوباره از دکمهٔ زیر استفاده کن.',
-            style: TextStyle(color: Colors.white70, height: 1.8),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 54,
-            child: FilledButton.icon(
-              onPressed: _loading ? null : () => _refresh(force: true),
-              icon: _loading
-                  ? const SizedBox(width: 18, height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.refresh),
-              label: Text(_loading ? 'در حال دریافت خودکار منابع…' : 'به‌روزرسانی همهٔ منابع'),
-            ),
-          ),
-          const SizedBox(height: 12),
-          const _WarningCard(
-            text: 'منابع عمومی ناشناس‌اند. دریافت کانفیگ به معنی سالم یا امن بودن سرور نیست و هیچ سروری خودکار متصل نمی‌شود.',
-          ),
-          const SizedBox(height: 12),
-          for (final source in enabledSubscriptionSources)
-            Card(
-              color: _panel,
-              child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0x2221C7A5),
-                  child: Icon(Icons.cloud_outlined, color: _mint),
-                ),
-                title: Text(source.name),
-                subtitle: Text(
-                  ServerCatalog.sourceErrors.containsKey(source.id)
-                      ? ServerCatalog.sourceErrors[source.id]!
-                      : ServerCatalog.sourceCounts.containsKey(source.id)
-                          ? 'دریافت و افزودن: ${ServerCatalog.sourceCounts[source.id]} سرور'
-                          : _loading ? 'در حال بررسی منبع…' : 'هنوز نتیجه‌ای ثبت نشده',
-                  style: const TextStyle(color: Colors.white60),
-                ),
-                trailing: Icon(
-                  ServerCatalog.sourceErrors.containsKey(source.id)
-                      ? Icons.error_outline
-                      : ServerCatalog.sourceCounts.containsKey(source.id)
-                          ? Icons.check_circle_outline
-                          : Icons.hourglass_empty,
-                  color: ServerCatalog.sourceErrors.containsKey(source.id)
-                      ? Colors.orangeAccent
-                      : ServerCatalog.sourceCounts.containsKey(source.id)
-                          ? _mint
-                          : Colors.white38,
-                ),
-              ),
-            ),
-          const SizedBox(height: 8),
-          const Text(
-            'منابعی که قالب آن‌ها در موتور فعلی قابل‌خواندن نیست، به‌عنوان منبع موفق شمرده نمی‌شوند. تعداد نمایش‌داده‌شده، تعداد پروفایل‌های واردشده است نه تعداد سرورهای سالم.',
-            style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.7),
-          ),
-        ],
-      );
-}
-
-class _FinderPage extends StatefulWidget {
-  const _FinderPage();
-
-  @override
-  State<_FinderPage> createState() => _FinderPageState();
-}
-
-class _FinderPageState extends State<_FinderPage> {
-  List<SingBoxServerConfig> _servers = [];
-  final Map<String, SingBoxPingResult> _tests = {};
-  String? _selectedId;
-  bool _loading = false;
-  bool _testing = false;
-  StreamSubscription<SingBoxPingResult>? _testSubscription;
-
-  @override
-  void initState() {
-    super.initState();
-    _discover();
-  }
-
-  Future<void> _discover() async {
-    try {
-      await ServerCatalog.refresh();
-      await _loadServers();
-      if (_servers.isNotEmpty) await _testAll();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('دریافت خودکار سرورها کامل نشد.')),
-        );
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _testSubscription?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _loadServers() async {
-    if (_loading) return;
-    setState(() => _loading = true);
-    try {
-      final servers = await TunnelEngine.instance.getServerConfigs();
-      final active = await TunnelEngine.instance.getActiveServerConfig();
-      if (!mounted) return;
-      setState(() {
-        _servers = [
-          ...servers,
-          if (active != null && !servers.any((server) => server.id == active.id))
-            active,
-        ];
-        if (active != null) {
-          _selectedId = active.id;
-        } else if (_selectedId != null &&
-            !_servers.any((server) => server.id == _selectedId)) {
-          _selectedId = null;
-        }
-      });
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('خواندن فهرست سرورها ناموفق بود.')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _cancelTests() async {
-    await _testSubscription?.cancel();
-    if (mounted) setState(() => _testing = false);
-  }
-
-  Future<void> _selectServer(SingBoxServerConfig server) async {
-    setState(() => _selectedId = server.id);
-    try {
-      await TunnelEngine.instance.selectServerConfig(server);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ذخیرهٔ سرور انتخاب‌شده انجام نشد؛ دوباره تلاش کن.')),
-        );
-      }
-    }
-  }
-
-  Future<void> _testAll() async {
-    if (_testing || _servers.isEmpty) return;
-    await _testSubscription?.cancel();
-    setState(() {
-      _testing = true;
-      _tests.clear();
-    });
-    try {
-      final candidates = _servers.take(100).toList(growable: false);
-      _testSubscription = TunnelEngine.instance.testServers(candidates).listen(
-        (result) {
-          if (!mounted) return;
-          setState(() => _tests[result.serverId ?? ''] = result);
-        },
-        onError: (_) {
-          if (!mounted) return;
-          setState(() => _testing = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('آزمایش برخی سرورها با خطا روبه‌رو شد.')),
-          );
-        },
-        onDone: () {
-          if (mounted) setState(() => _testing = false);
-        },
-      );
-    } catch (_) {
-      if (mounted) setState(() => _testing = false);
-    }
-  }
-
-  Future<void> _connectSelected(SingBoxServerConfig server) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('اتصال به سرور عمومی'),
-        content: const Text(
-          'این سرور از یک منبع عمومی دریافت شده و اپراتور آن ناشناس است. از آن برای بانک، ایمیل یا اطلاعات حساس استفاده نکن. آیا می‌خواهی اتصال را شروع کنی؟',
-          style: TextStyle(height: 1.8),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('انصراف'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('تأیید و اتصال'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    try {
-      await TunnelEngine.instance.connectServer(server);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('درخواست اتصال ارسال شد؛ عبور واقعی ترافیک باید جداگانه بررسی شود.')),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('اتصال برقرار نشد؛ ممکن است سرور از دسترس خارج شده باشد.')),
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    SingBoxServerConfig? selected;
-    for (final server in _servers) {
-      if (server.id == _selectedId) {
-        selected = server;
-        break;
-      }
-    }
-    return ListView(
-      padding: const EdgeInsets.all(18),
-      children: [
-        const Text('شکارچی سرور',
-            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        const Text(
-          'سرورهای دریافت‌شده از منابع را اینجا می‌بینی. برای سنجش، درخواست واقعی HTTP از مسیر پروکسی آزمایش می‌شود؛ هیچ سروری خودکار انتخاب یا متصل نمی‌شود.',
-          style: TextStyle(color: Colors.white70, height: 1.8),
-        ),
-        const SizedBox(height: 14),
-        SizedBox(
-          height: 58,
-          child: FilledButton.icon(
-            onPressed: selected == null ? null : () => _connectSelected(selected!),
-            icon: const Icon(Icons.power_settings_new),
-            label: const Text('اتصال به سرور انتخاب‌شده',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          ),
-        ),
-        const SizedBox(height: 12),
-        const _WarningCard(
-          text: 'موفقیت آزمایش فقط نشان می‌دهد درخواست آزمایشی از مسیر پروکسی پاسخ گرفته است؛ به معنی امن یا قابل‌اعتماد بودن اپراتور نیست.',
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _loading ? null : _loadServers,
-                icon: _loading
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh),
-                label: const Text('بارگذاری فهرست'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _testing
-                    ? _cancelTests
-                    : _servers.isEmpty
-                        ? null
-                        : _testAll,
-                icon: _testing
-                    ? const Icon(Icons.stop_circle_outlined)
-                    : const Icon(Icons.speed),
-                label: Text(_testing ? 'توقف آزمایش' : 'آزمایش سرورها'),
-              ),
-            ),
-          ],
-        ),
-        if (_servers.length > 100)
-          const Padding(
-            padding: EdgeInsets.only(top: 6),
-            child: Text(
-              'برای محدودیت مصرف اینترنت، در هر نوبت حداکثر ۱۰۰ سرور اول آزمایش می‌شوند.',
-              style: TextStyle(color: Colors.white54, fontSize: 11),
-            ),
-          ),
-        const SizedBox(height: 12),
-        if (_servers.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 30),
-            child: Column(
-              children: [
-                Icon(Icons.radar_rounded, size: 64, color: Colors.white24),
-                SizedBox(height: 10),
-                Text('هنوز سروری وارد نشده است',
-                    style: TextStyle(color: Colors.white70)),
-                SizedBox(height: 6),
-                Text(
-                  'دریافت منابع به‌صورت خودکار آغاز می‌شود. اگر فهرستی موجود نبود، دکمهٔ «بارگذاری فهرست» را بزن.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white54, height: 1.7),
-                ),
-              ],
-            ),
-          )
-        else
-          for (final server in _servers)
-            Card(
-              color: _panel,
-              child: RadioListTile<String>(
-                value: server.id,
-                groupValue: _selectedId,
-                onChanged: (value) {
-                    if (value == null) return;
-                    final chosen = _servers.firstWhere((server) => server.id == value);
-                    _selectServer(chosen);
-                  },
-                title: Text(server.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${server.protocol} • ${server.server}:${server.port}'),
-                    Text(
-                      _tests[server.id] == null
-                          ? 'آزمایش نشده'
-                          : _tests[server.id]!.success
-                              ? 'پاسخ پروکسی: ${_tests[server.id]!.ping} میلی‌ثانیه'
-                              : 'پاسخ نگرفت؛ سرور ممکن است در دسترس نباشد',
-                      style: TextStyle(
-                        color: _tests[server.id] == null
-                            ? Colors.white54
-                            : _tests[server.id]!.success
-                                ? _mint
-                                : Colors.orangeAccent,
-                      ),
-                    ),
-                    Text(
-                      server.subscriptionId == null
-                          ? 'منبع: واردشده به‌صورت دستی'
-                          : 'منبع: ${server.subscriptionId}',
-                      style: const TextStyle(color: Colors.white38, fontSize: 10),
-                    ),
-                  ],
-                ),
-                activeColor: _mint,
-              ),
-            ),
-        const SizedBox(height: 8),
-        const Text(
-          'کشور و سرعت دانلود هنوز اندازه‌گیری نمی‌شوند؛ برای جلوگیری از نمایش اطلاعات حدسی، فعلاً فقط نتیجه و زمان پاسخ آزمون پروکسی نشان داده می‌شود.',
-          style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.7),
-        ),
-      ],
-    );
-  }
-}
-
-class _WarningCard extends StatelessWidget {
-  const _WarningCard({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0x22F2A93B),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.orangeAccent.withValues(alpha: .35)),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent),
-            const SizedBox(width: 10),
-            Expanded(child: Text(text, style: const TextStyle(height: 1.7))),
-          ],
-        ),
-      );
+    ),
+  );
 }
