@@ -61,7 +61,7 @@ class _HomePageState extends State<HomePage> {
     // refreshes before the native Android tunnel engine is initialized.
     if (!TunnelEngine.instance.isInitialized) return;
     final active = await TunnelEngine.instance.getActiveServerConfig();
-    if (mounted && active != null) setState(() { selected = active; _split([...dedicated, ...publicServers, active]); });
+    if (mounted && active != null) setState(() { _split([...dedicated, ...publicServers, active]); selected = active.subscriptionId == dedicatedSource ? null : active; });
     await _refresh(showMessage: false);
   }
 
@@ -142,7 +142,7 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     final p = selected;
-    if (p == null) { _toast('ابتدا یک سرور اختصاصی یا عمومی انتخاب کن.'); return; }
+    if (p == null || p.subscriptionId == dedicatedSource) { _toast('فعلاً فقط سرورهای عمومی برای آزمایش فعال هستند.'); return; }
     if (p.subscriptionId != dedicatedSource) {
       final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
         title: const Text('هشدار سرور عمومی'),
@@ -244,11 +244,12 @@ class _HomePageState extends State<HomePage> {
                   ])),
                 ))),
               const SizedBox(height: 28),
-              Card(color: panel, child: ListTile(
-                leading: const CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.dns_rounded, color: mint)),
-                title: const Text('سرور اختصاصی'),
-                subtitle: Text(dedicatedChosen ? selected!.name : '${dedicated.length} سرور ذخیره‌شده', maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: const Icon(Icons.chevron_left), onTap: () => _showServers(true))),
+              Card(color: panel.withValues(alpha: .55), child: const ListTile(
+                enabled: false,
+                leading: CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.lock_outline, color: Colors.white38)),
+                title: Text('سرور اختصاصی', style: TextStyle(color: Colors.white54)),
+                subtitle: Text('فعلاً غیرفعال است؛ در نسخه بعدی فعال می‌شود.', style: TextStyle(color: Colors.white38)),
+                trailing: Icon(Icons.block, color: Colors.white30))),
               const SizedBox(height: 10),
               Card(color: panel, child: ListTile(
                 leading: const CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.public_rounded, color: mint)),
