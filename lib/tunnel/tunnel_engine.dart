@@ -55,7 +55,12 @@ class TunnelEngine {
   /// to add it to the user's panel. The tile uses the last selected config.
   Future<String> requestQuickSettingsTile() async {
     if (!_initialized) throw StateError('موتور VPN آماده نیست.');
-    // The plugin enables the tile and asks Android 13+ to add it.
+    // Enable the tile service on all supported Android versions.
+    await SingBox.instance.updateSetting(
+      SingBoxSettings.keyQuickSettingsTile,
+      true,
+    );
+    // Android 13+ can show an add prompt; Android 12 uses manual tile editing.
     final result = await SingBox.instance.requestAddQuickSettingsTile(
       label: 'شِکَر VPN',
     );
