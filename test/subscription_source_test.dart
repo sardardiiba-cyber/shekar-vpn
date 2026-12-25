@@ -14,6 +14,13 @@ void main() {
       }
     });
 
+    test('prioritizes the NodesRadar tested-only V2Ray feed', () {
+      final source = enabledSubscriptionSources.first;
+      expect(source.id, 'nodesradar-verified-ermaozi');
+      expect(source.uri.toString(),
+          'https://radarhub.top/by-source/ermaozi-get-subscribe.txt');
+    });
+
     test('uses the current Pawdroid subscription path and CDN fallback', () {
       final source = enabledSubscriptionSources
           .singleWhere((source) => source.id == 'pawdroid-free-servers');
