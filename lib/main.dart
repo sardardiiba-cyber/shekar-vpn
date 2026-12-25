@@ -104,41 +104,52 @@ class _HomePageState extends State<HomePage> {
     if (testing || _publicCandidates.isEmpty || !TunnelEngine.instance.isInitialized) return;
     await testSubscription?.cancel();
     final completed = Completer<void>();
-    setState(() { testing = true; tests.clear(); publicServers = []; });
+    setState(() { testing = true; tests.clear(); publicServers = List.of(_publicCandidates); });
     try {
-      testSubscription = TunnelEngine.instance.testServers(_publicCandidates.take(100)).listen(
+      testSubscription = TunnelEngine.instance.testServers(_publicCandidates).listen(
         (r) {
           if (!mounted) return;
           setState(() {
             tests[r.serverId ?? ''] = r;
-            publicServers = _publicCandidates
-                .where((server) => tests[server.id]?.success == true)
-                .toList()
-              ..sort((a, b) => tests[a.id]!.ping.compareTo(tests[b.id]!.ping));
+            publicServers = _visiblePublicServers();
           });
         },
         onError: (_) {
-          if (mounted) setState(() { testing = false; publicServers = []; });
+          if (mounted) setState(() { testing = false; publicServers = _visiblePublicServers(); });
           if (!completed.isCompleted) completed.complete();
         },
         onDone: () {
           if (mounted) {
             setState(() {
               testing = false;
-            publicServers = _publicCandidates
-                .where((server) => tests[server.id]?.success == true)
-                .toList()
-              ..sort((a, b) => tests[a.id]!.ping.compareTo(tests[b.id]!.ping));
+            publicServers = _visiblePublicServers();
             });
           }
           if (!completed.isCompleted) completed.complete();
         },
       );
     } catch (_) {
-      if (mounted) setState(() { testing = false; publicServers = []; });
+      if (mounted) setState(() { testing = false; publicServers = _visiblePublicServers(); });
       if (!completed.isCompleted) completed.complete();
     }
     await completed.future;
+  }
+
+  List<SingBoxServerConfig> _visiblePublicServers() {
+    // Keep every untested server visible. Remove a server only after its
+    // individual ping result confirms that it did not respond.
+    final visible = _publicCandidates.where((server) {
+      final result = tests[server.id];
+      return result == null || result.success;
+    }).toList();
+    visible.sort((a, b) {
+      final aTest = tests[a.id];
+      final bTest = tests[b.id];
+      if (aTest == null) return bTest == null ? 0 : 1;
+      if (bTest == null) return -1;
+      return aTest.ping.compareTo(bTest.ping);
+    });
+    return visible;
   }
 
   Future<void> _choose(SingBoxServerConfig p) async {
@@ -203,6 +214,21 @@ class _HomePageState extends State<HomePage> {
       if (mounted) _toast('درخواست اتصال ارسال شد؛ عبور واقعی ترافیک باید بررسی شود.');
     } catch (_) { if (mounted) _toast('اتصال برقرار نشد؛ سرور یا مجوز VPN را بررسی کن.'); }
     finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Future<void> _addQuickTile() async {
+    try {
+      final result = await TunnelEngine.instance.requestQuickSettingsTile();
+      if (!mounted) return;
+      final value = result.toLowerCase();
+      if (value.contains('unsupported')) {
+        _toast('این قابلیت به نسخه اندروید ۱۳ یا بالاتر نیاز دارد.');
+      } else {
+        _toast('پاسخ سیستم برای افزودن کلید سریع: $result. اگر پنجره تأیید نمایش داده شد، افزودن را تأیید کن.');
+      }
+    } catch (e) {
+      if (mounted) _toast('درخواست افزودن کلید سریع ناموفق بود: $e');
+    }
   }
 
   void _toast(String s) {
@@ -321,7 +347,7 @@ class _HomePageState extends State<HomePage> {
               onSelected: (v) {
                 if (v == 'refresh') _refresh();
                 if (v == 'test') _testPublic();
-                if (v == 'tile') TunnelEngine.instance.requestQuickSettingsTile().then((_) => _toast('درخواست افزودن کلید سریع ارسال شد.')).catchError((_) => _toast('افزودن کلید سریع انجام نشد.'));
+                if (v == 'tile') _addQuickTile();
               },
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'refresh', child: Text('به‌روزرسانی سرورهای عمومی')),
@@ -360,6 +386,13 @@ class _HomePageState extends State<HomePage> {
                 title: const Text('سرورهای عمومی'),
                 subtitle: Text('${publicServers.length} سرور • ${testing ? 'در حال آزمایش' : 'آماده انتخاب'}'),
                 trailing: const Icon(Icons.chevron_left), onTap: () => _showServers(false))),
+              const SizedBox(height: 10),
+              Card(color: panel, child: ListTile(
+                leading: const CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.grid_view_rounded, color: mint)),
+                title: const Text('کلید اتصال در پنل بالای گوشی'),
+                subtitle: const Text('افزودن دکمه اتصال و قطع به تنظیمات سریع اندروید'),
+                trailing: const Icon(Icons.add, color: mint),
+                onTap: _addQuickTile)),
               const SizedBox(height: 14),
               Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
                 child: Row(children: [
