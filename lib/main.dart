@@ -403,13 +403,6 @@ class _HomePageState extends State<HomePage> {
                 title: const Text('سرورهای عمومی'),
                 subtitle: Text('${publicServers.length} سرور • ${testing ? 'در حال آزمایش' : 'آماده انتخاب'}'),
                 trailing: const Icon(Icons.chevron_left), onTap: () => _showServers(false))),
-              const SizedBox(height: 10),
-              Card(color: panel, child: ListTile(
-                leading: const CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.grid_view_rounded, color: mint)),
-                title: const Text('کلید اتصال در پنل بالای گوشی'),
-                subtitle: const Text('افزودن دکمه اتصال و قطع به تنظیمات سریع اندروید'),
-                trailing: const Icon(Icons.add, color: mint),
-                onTap: _addQuickTile)),
               const SizedBox(height: 14),
               Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
                 child: Row(children: [
@@ -417,6 +410,13 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(width: 10),
                   Expanded(child: Text(selected == null ? 'آخرین سرور: هنوز انتخاب نشده' : 'آخرین سرور انتخاب‌شده: ${selected!.name}', maxLines: 2, style: const TextStyle(color: Colors.white70, height: 1.6, fontSize: 12))),
                 ])),
+              const SizedBox(height: 10),
+              Card(color: panel, child: ListTile(
+                leading: const CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.grid_view_rounded, color: mint)),
+                title: const Text('کلید اتصال در پنل بالای گوشی'),
+                subtitle: const Text('افزودن دکمه اتصال و قطع به تنظیمات سریع اندروید'),
+                trailing: const Icon(Icons.add, color: mint),
+                onTap: _addQuickTile)),
               if (!TunnelEngine.instance.isInitialized) ...[
                 const SizedBox(height: 12),
                 Text(TunnelEngine.instance.initializationError ?? 'موتور VPN آماده نیست.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.orangeAccent)),
