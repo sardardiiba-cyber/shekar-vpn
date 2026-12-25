@@ -79,8 +79,15 @@ class _HomePageState extends State<HomePage> {
     try {
       await ServerCatalog.refresh(force: true);
       await _load();
-      if (publicServers.isNotEmpty) await _testPublic();
-      if (showMessage && mounted) _toast('فهرست سرورهای عمومی به‌روزرسانی شد.');
+      if (publicServers.isNotEmpty) {
+        await _testPublic();
+        if (showMessage && mounted) _toast('${publicServers.length} سرور عمومی دریافت شد.');
+      } else if (showMessage && mounted) {
+        final failed = ServerCatalog.sourceErrors.length;
+        _toast(failed == 0
+            ? 'هیچ سرور قابل‌استفاده‌ای از منابع دریافت نشد.'
+            : 'دریافت ناموفق از $failed منبع؛ جزئیات را در فهرست سرورها ببین.');
+      }
     } catch (_) { if (showMessage) _toast('دریافت سرورهای عمومی ناموفق بود.'); }
     finally { if (mounted) setState(() => loading = false); }
   }
@@ -166,6 +173,43 @@ class _HomePageState extends State<HomePage> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
   }
 
+  Widget _emptyServersMessage(bool isDedicated) {
+    if (isDedicated) {
+      return const Text('هنوز سرور اختصاصی اضافه نکرده‌ای.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white60));
+    }
+    if (loading) {
+      return const Text('در حال دریافت سرورها…',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white60));
+    }
+    if (ServerCatalog.sourceErrors.isEmpty) {
+      return const Text('هنوز سروری از منابع دریافت نشده است. برای تلاش دوباره، دکمهٔ بروزرسانی را بزن.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white60, height: 1.7));
+    }
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('دریافت بعضی منابع ناموفق بود:',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          for (final entry in ServerCatalog.sourceErrors.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Text('${entry.key}: ${entry.value}',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.6)),
+            ),
+        ],
+      ),
+    );
+  }
+
   void _showServers(bool isDedicated) {
     final list = isDedicated ? dedicated : publicServers;
     showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: panel,
@@ -181,7 +225,7 @@ class _HomePageState extends State<HomePage> {
           if (!isDedicated) const Align(alignment: Alignment.centerRight, child: Text('سرورهای عمومی ناشناس‌اند؛ قبل از اتصال بررسی‌شان کن.', style: TextStyle(color: Colors.white60, fontSize: 12))),
           const SizedBox(height: 8),
           Expanded(child: list.isEmpty
-            ? Center(child: Text(isDedicated ? 'هنوز سرور اختصاصی اضافه نکرده‌ای.' : loading ? 'در حال دریافت سرورها…' : 'فعلاً سرور عمومی وارد نشده است.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)))
+            ? Center(child: _emptyServersMessage(isDedicated))
             : ListView.separated(itemCount: list.length, separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.white10),
               itemBuilder: (context, i) {
                 final p = list[i];
