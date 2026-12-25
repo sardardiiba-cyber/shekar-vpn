@@ -211,16 +211,20 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _showServers(bool isDedicated) {
-    final list = isDedicated ? dedicated : publicServers;
     showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => SafeArea(child: SizedBox(height: MediaQuery.of(ctx).size.height * .72,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheetState) {
+        final list = isDedicated ? dedicated : publicServers;
+        return SafeArea(child: SizedBox(height: MediaQuery.of(ctx).size.height * .72,
         child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
           Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(4))),
           const SizedBox(height: 16),
           Row(children: [
             Expanded(child: Text(isDedicated ? 'سرورهای اختصاصی' : 'سرورهای عمومی', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
-            IconButton(onPressed: isDedicated ? _addDedicated : (loading ? null : _refresh), icon: Icon(isDedicated ? Icons.add_circle_outline : Icons.refresh)),
+            IconButton(onPressed: isDedicated ? _addDedicated : (loading ? null : () async {
+              await _refresh();
+              if (ctx.mounted) setSheetState(() {});
+            }), icon: Icon(isDedicated ? Icons.add_circle_outline : Icons.refresh)),
           ]),
           if (!isDedicated) const Align(alignment: Alignment.centerRight, child: Text('سرورهای عمومی ناشناس‌اند؛ قبل از اتصال بررسی‌شان کن.', style: TextStyle(color: Colors.white60, fontSize: 12))),
           const SizedBox(height: 8),
@@ -239,7 +243,9 @@ class _HomePageState extends State<HomePage> {
               })),
           if (!isDedicated && testing) const LinearProgressIndicator(minHeight: 2),
         ]))),
-      ));
+      );
+      }),
+    );
   }
 
   @override
