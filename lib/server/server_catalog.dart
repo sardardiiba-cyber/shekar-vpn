@@ -45,7 +45,7 @@ class ServerCatalog {
         );
         if (imported.isEmpty) {
           sourceErrors[source.id] =
-              'این منبع کانفیگ قابل‌استفاده‌ای برنگرداند؛ اطلاعات قبلی حفظ شد.';
+              'این منبع باز شد، اما sing-box هیچ کانفیگ پشتیبانی‌شده‌ای از آن استخراج نکرد؛ اطلاعات قبلی حفظ شد.';
           continue;
         }
         // Never delete the active profile during a feed refresh. The native
@@ -57,8 +57,11 @@ class ServerCatalog {
         sourceCounts[source.id] = imported.length;
       } on SubscriptionFetchException catch (error) {
         sourceErrors[source.id] = error.message;
-      } catch (_) {
-        sourceErrors[source.id] = 'دریافت یا واردکردن این منبع ناموفق بود.';
+      } catch (error) {
+        // Keep diagnostics actionable without exposing feed contents or credentials.
+        sourceErrors[source.id] = error is SubscriptionFetchException
+            ? error.message
+            : 'واردکردن فهرست این منبع در موتور VPN ناموفق بود.';
       }
     }
   }
