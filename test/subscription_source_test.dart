@@ -14,6 +14,22 @@ void main() {
       }
     });
 
+    test('uses the current Pawdroid subscription path and CDN fallback', () {
+      final source = enabledSubscriptionSources
+          .singleWhere((source) => source.id == 'pawdroid-free-servers');
+      expect(source.uri.path, '/Pawdroid/Free-servers/main/static/sub_en');
+      expect(source.fallbackUris, isNotEmpty);
+      expect(source.candidates.every((uri) => uri.scheme == 'https'), isTrue);
+    });
+
+    test('provides a mirror for raw GitHub feeds', () {
+      for (final source in enabledSubscriptionSources.where(
+          (source) => source.uri.host == 'raw.githubusercontent.com')) {
+        expect(source.fallbackUris, isNotEmpty);
+        expect(source.fallbackUris.first.host, 'cdn.jsdelivr.net');
+      }
+    });
+
     test('does not silently enable unsupported YAML or JSON feeds', () {
       final ids = enabledSubscriptionSources.map((source) => source.id).toSet();
       expect(ids, isNot(contains('barabama-freenodes-merged')));
