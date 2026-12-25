@@ -85,9 +85,11 @@ class _HomePageState extends State<HomePage> {
       await _load();
       if (_publicCandidates.isNotEmpty) {
         await _testPublic();
-        if (showMessage && mounted) _toast(publicServers.isEmpty
-            ? 'هیچ سروری پاسخ نداد؛ فهرست منابع را دوباره بررسی کن.'
-            : '${publicServers.length} سرور پاسخ‌گو مرتب شد.');
+        if (showMessage && mounted) {
+          _toast(publicServers.isEmpty
+              ? 'هیچ سروری پاسخ نداد؛ فهرست منابع را دوباره بررسی کن.'
+              : '${publicServers.length} سرور پاسخ‌گو مرتب شد.');
+        }
       } else if (showMessage && mounted) {
         final failed = ServerCatalog.sourceErrors.length;
         _toast(failed == 0
@@ -120,13 +122,15 @@ class _HomePageState extends State<HomePage> {
           if (!completed.isCompleted) completed.complete();
         },
         onDone: () {
-          if (mounted) setState(() {
-            testing = false;
+          if (mounted) {
+            setState(() {
+              testing = false;
             publicServers = _publicCandidates
                 .where((server) => tests[server.id]?.success == true)
                 .toList()
               ..sort((a, b) => tests[a.id]!.ping.compareTo(tests[b.id]!.ping));
-          });
+            });
+          }
           if (!completed.isCompleted) completed.complete();
         },
       );
