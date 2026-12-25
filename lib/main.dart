@@ -42,6 +42,7 @@ class _HomePageState extends State<HomePage> {
   final Map<String, SingBoxPingResult> tests = {};
   SingBoxServerConfig? selected;
   StreamSubscription<SingBoxPingResult>? testSubscription;
+  StateSetter? _serverSheetSetState;
   bool loading = false, testing = false, busy = false;
 
   @override
@@ -105,6 +106,7 @@ class _HomePageState extends State<HomePage> {
     await testSubscription?.cancel();
     final completed = Completer<void>();
     setState(() { testing = true; tests.clear(); publicServers = List.of(_publicCandidates); });
+    _notifyServerSheet();
     try {
       testSubscription = TunnelEngine.instance.testServers(_publicCandidates).listen(
         (r) {
@@ -113,9 +115,13 @@ class _HomePageState extends State<HomePage> {
             tests[r.serverId ?? ''] = r;
             publicServers = _visiblePublicServers();
           });
+          _notifyServerSheet();
         },
         onError: (_) {
-          if (mounted) setState(() { testing = false; publicServers = _visiblePublicServers(); });
+          if (mounted) {
+            setState(() { testing = false; publicServers = _visiblePublicServers(); });
+            _notifyServerSheet();
+          }
           if (!completed.isCompleted) completed.complete();
         },
         onDone: () {
@@ -129,10 +135,17 @@ class _HomePageState extends State<HomePage> {
         },
       );
     } catch (_) {
-      if (mounted) setState(() { testing = false; publicServers = _visiblePublicServers(); });
+      if (mounted) {
+        setState(() { testing = false; publicServers = _visiblePublicServers(); });
+        _notifyServerSheet();
+      }
       if (!completed.isCompleted) completed.complete();
     }
     await completed.future;
+  }
+
+  void _notifyServerSheet() {
+    _serverSheetSetState?.call(() {});
   }
 
   List<SingBoxServerConfig> _visiblePublicServers() {
@@ -276,6 +289,7 @@ class _HomePageState extends State<HomePage> {
     showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheetState) {
+        _serverSheetSetState = setSheetState;
         final list = isDedicated ? dedicated : publicServers;
         return SafeArea(child: SizedBox(height: MediaQuery.of(ctx).size.height * .72,
         child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
@@ -326,7 +340,9 @@ class _HomePageState extends State<HomePage> {
         ]))),
       );
       }),
-    );
+    ).whenComplete(() {
+      _serverSheetSetState = null;
+    });
   }
 
   @override
