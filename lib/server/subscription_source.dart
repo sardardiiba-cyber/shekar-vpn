@@ -23,33 +23,29 @@ class SubscriptionSource {
 /// Public feeds are untrusted. Prefer their official raw endpoint, then use
 /// a CDN mirror when raw GitHub is blocked by the user's network.
 final enabledSubscriptionSources = <SubscriptionSource>[
+  // NodesRadar publishes a V2Ray-format feed containing nodes that passed
+  // its external HTTP/HTTPS proxy checks. It refreshes several times daily.
   SubscriptionSource(
-    id: 'nodesradar-v2ray',
-    name: 'NodesRadar V2Ray',
-    uri: Uri.parse('https://radarhub.top/v2ray.txt'),
+    id: 'nodesradar-verified-ermaozi',
+    name: 'NodesRadar – tested nodes',
+    uri: Uri.parse('https://radarhub.top/by-source/ermaozi-get-subscribe.txt'),
   ),
+  // Au1rxx republishes a curated, checked V2Ray subscription hourly.
+  SubscriptionSource(
+    id: 'au1rxx-verified',
+    name: 'Au1rxx – verified subscription',
+    uri: Uri.parse('https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt'),
+    fallbackUris: [
+      Uri.parse('https://cdn.jsdelivr.net/gh/Au1rxx/free-vpn-subscriptions@main/output/v2ray-base64.txt'),
+    ],
+  ),
+  // Pawdroid refreshes and speed-tests its public nodes throughout the day.
   SubscriptionSource(
     id: 'pawdroid-free-servers',
-    name: 'Pawdroid Free-servers',
+    name: 'Pawdroid – updated free nodes',
     uri: Uri.parse('https://raw.githubusercontent.com/Pawdroid/Free-servers/main/static/sub_en'),
     fallbackUris: [
       Uri.parse('https://cdn.jsdelivr.net/gh/Pawdroid/Free-servers@main/static/sub_en'),
-    ],
-  ),
-  SubscriptionSource(
-    id: 'bin-network-free-vpn-configs',
-    name: 'BIN-Network Free-VPN-Configs',
-    uri: Uri.parse('https://raw.githubusercontent.com/BIN-Network/Free-VPN-Configs/main/catalog/all.txt'),
-    fallbackUris: [
-      Uri.parse('https://cdn.jsdelivr.net/gh/BIN-Network/Free-VPN-Configs@main/catalog/all.txt'),
-    ],
-  ),
-  SubscriptionSource(
-    id: 'radikal-free-v2ray-configs',
-    name: '0xRadikal Free V2Ray Configs',
-    uri: Uri.parse('https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/top100.txt'),
-    fallbackUris: [
-      Uri.parse('https://cdn.jsdelivr.net/gh/0xRadikal/Free-v2ray-Configs@main/top100.txt'),
     ],
   ),
 ];
