@@ -128,8 +128,9 @@ class _HomePageState extends State<HomePage> {
           if (mounted) {
             setState(() {
               testing = false;
-            publicServers = _visiblePublicServers();
+              publicServers = _visiblePublicServers();
             });
+            _notifyServerSheet();
           }
           if (!completed.isCompleted) completed.complete();
         },
