@@ -237,7 +237,26 @@ class _HomePageState extends State<HomePage> {
                 return ListTile(
                   leading: Icon(selected?.id == p.id ? Icons.radio_button_checked : Icons.radio_button_off, color: selected?.id == p.id ? mint : Colors.white54),
                   title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${p.protocol} • ${p.server}:${p.port}\n${t == null ? 'آزمایش نشده' : t.success ? 'پاسخ پروکسی: ${t.ping} ms' : 'پاسخ آزمایشی ناموفق'}', style: const TextStyle(height: 1.6)),
+                  subtitle: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '${p.protocol} • ${p.server}:${p.port}\n'),
+                        if (t == null)
+                          const TextSpan(text: 'آزمایش نشده', style: TextStyle(color: Colors.white54))
+                        else if (t.success)
+                          TextSpan(
+                            text: 'پینگ: ${t.ping} ms  ✓',
+                            style: const TextStyle(color: Color(0xFF35D07F), fontWeight: FontWeight.w700),
+                          )
+                        else
+                          const TextSpan(
+                            text: 'بدون پاسخ',
+                            style: TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.w600),
+                          ),
+                      ],
+                    ),
+                    style: const TextStyle(height: 1.6),
+                  ),
                   isThreeLine: true, onTap: () => _choose(p),
                 );
               })),
