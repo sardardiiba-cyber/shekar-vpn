@@ -9,21 +9,20 @@ class SubscriptionSource {
     required this.id,
     required this.name,
     required this.uri,
+    this.fallbackUris = const [],
   });
 
   final String id;
   final String name;
   final Uri uri;
+  final List<Uri> fallbackUris;
+
+  List<Uri> get candidates => [uri, ...fallbackUris];
 }
 
-/// Only feeds containing supported share links are enabled here.
-/// YAML and sing-box JSON sources remain catalogued but deliberately disabled.
+/// Public feeds are untrusted. Prefer their official raw endpoint, then use
+/// a CDN mirror when raw GitHub is blocked by the user's network.
 final enabledSubscriptionSources = <SubscriptionSource>[
-  SubscriptionSource(
-    id: 'shadowshare-free',
-    name: 'ShadowShare — Free public nodes',
-    uri: Uri.parse('https://sub.shadowsharing.com/sub'),
-  ),
   SubscriptionSource(
     id: 'nodesradar-v2ray',
     name: 'NodesRadar V2Ray',
@@ -32,17 +31,26 @@ final enabledSubscriptionSources = <SubscriptionSource>[
   SubscriptionSource(
     id: 'pawdroid-free-servers',
     name: 'Pawdroid Free-servers',
-    uri: Uri.parse('https://raw.githubusercontent.com/Pawdroid/Free-servers/main/sub'),
+    uri: Uri.parse('https://raw.githubusercontent.com/Pawdroid/Free-servers/main/static/sub_en'),
+    fallbackUris: [
+      Uri.parse('https://cdn.jsdelivr.net/gh/Pawdroid/Free-servers@main/static/sub_en'),
+    ],
   ),
   SubscriptionSource(
     id: 'bin-network-free-vpn-configs',
     name: 'BIN-Network Free-VPN-Configs',
     uri: Uri.parse('https://raw.githubusercontent.com/BIN-Network/Free-VPN-Configs/main/catalog/all.txt'),
+    fallbackUris: [
+      Uri.parse('https://cdn.jsdelivr.net/gh/BIN-Network/Free-VPN-Configs@main/catalog/all.txt'),
+    ],
   ),
   SubscriptionSource(
     id: 'radikal-free-v2ray-configs',
     name: '0xRadikal Free V2Ray Configs',
     uri: Uri.parse('https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/top100.txt'),
+    fallbackUris: [
+      Uri.parse('https://cdn.jsdelivr.net/gh/0xRadikal/Free-v2ray-Configs@main/top100.txt'),
+    ],
   ),
 ];
 
@@ -51,12 +59,14 @@ class SubscriptionFetchResult {
     required this.source,
     required this.configs,
     required this.rawContent,
+    required this.usedUri,
   });
 
   final SubscriptionSource source;
   final List<ServerConfig> configs;
   /// Kept only until the native importer consumes it; never persist or log.
   final String rawContent;
+  final Uri usedUri;
 }
 
 class SubscriptionFetchException implements Exception {
@@ -67,8 +77,8 @@ class SubscriptionFetchException implements Exception {
   String toString() => message;
 }
 
-/// Fetches a feed only after an explicit user action.
-/// Downloaded profiles are untrusted and are never connected automatically.
+/// Fetches a feed only after an explicit user action. A mirror is attempted
+/// only when the primary URL fails or returns no compatible share links.
 class SubscriptionSourceFetcher {
   SubscriptionSourceFetcher({
     HttpClient? client,
@@ -88,27 +98,38 @@ class SubscriptionSourceFetcher {
   final int maxRedirects;
 
   Future<SubscriptionFetchResult> fetch(SubscriptionSource source) async {
-    try {
-      final text = await _download(source.uri);
-      final configs = _parser.parseSubscription(text, source: source.id);
-      return SubscriptionFetchResult(
-        source: source,
-        configs: List.unmodifiable(configs),
-        rawContent: text,
-      );
-    } on SubscriptionFetchException {
-      rethrow;
-    } on ConfigParseException {
-      throw const SubscriptionFetchException('قالب فهرست دریافتی پشتیبانی نمی‌شود.');
-    } on FormatException {
-      throw const SubscriptionFetchException('متن فهرست دریافتی معتبر نیست.');
-    } on SocketException {
-      throw const SubscriptionFetchException('دریافت منبع ناموفق بود؛ اتصال اینترنت را بررسی کن.');
-    } on HttpException {
-      throw const SubscriptionFetchException('پاسخ منبع اینترنتی معتبر نبود.');
-    } on Exception {
-      throw const SubscriptionFetchException('دریافت این منبع با خطای غیرمنتظره روبه‌رو شد.');
+    String lastError = 'دریافت این منبع ناموفق بود.';
+    for (final uri in source.candidates) {
+      try {
+        final text = await _download(uri);
+        final configs = _parser.parseSubscription(text, source: source.id);
+        // Hysteria2 and newer formats are handled by the native sing-box
+        // importer, so only reject a body that is genuinely empty.
+        if (text.trim().isEmpty) {
+          lastError = 'منبع فهرست خالی برگرداند.';
+          continue;
+        }
+        return SubscriptionFetchResult(
+          source: source,
+          configs: List.unmodifiable(configs),
+          rawContent: text,
+          usedUri: uri,
+        );
+      } on SubscriptionFetchException catch (error) {
+        lastError = error.message;
+      } on ConfigParseException {
+        lastError = 'قالب فهرست دریافتی پشتیبانی نمی‌شود.';
+      } on FormatException {
+        lastError = 'متن فهرست دریافتی معتبر نیست.';
+      } on SocketException {
+        lastError = 'دسترسی به منبع ممکن نشد؛ اتصال یا محدودیت شبکه را بررسی کن.';
+      } on HttpException {
+        lastError = 'پاسخ منبع اینترنتی معتبر نبود.';
+      } on Exception {
+        lastError = 'دریافت این منبع با خطای غیرمنتظره روبه‌رو شد.';
+      }
     }
+    throw SubscriptionFetchException(lastError);
   }
 
   Future<String> _download(Uri initialUri) async {
@@ -121,6 +142,7 @@ class SubscriptionSourceFetcher {
       final request = await _client.getUrl(uri).timeout(timeout);
       request.followRedirects = false;
       request.headers.set(HttpHeaders.acceptHeader, 'text/plain, application/octet-stream');
+      request.headers.set(HttpHeaders.userAgentHeader, 'ShekarVPN/1.0 (Android)');
       final response = await request.close().timeout(timeout);
 
       if (response.isRedirect) {
