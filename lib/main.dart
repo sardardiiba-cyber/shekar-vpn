@@ -38,6 +38,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<SingBoxServerConfig> dedicated = [], publicServers = [];
+  List<SingBoxServerConfig> _publicCandidates = [];
   final Map<String, SingBoxPingResult> tests = {};
   SingBoxServerConfig? selected;
   StreamSubscription<SingBoxPingResult>? testSubscription;
@@ -52,7 +53,8 @@ class _HomePageState extends State<HomePage> {
     final unique = <String, SingBoxServerConfig>{};
     for (final p in all) { unique[p.id] = p; }
     dedicated = unique.values.where((p) => p.subscriptionId == dedicatedSource).toList();
-    publicServers = unique.values.where((p) => p.subscriptionId != dedicatedSource).toList();
+    _publicCandidates = unique.values.where((p) => p.subscriptionId != dedicatedSource).toList();
+    publicServers = [];
   }
 
   Future<void> _restore() async {
@@ -62,7 +64,9 @@ class _HomePageState extends State<HomePage> {
     if (!TunnelEngine.instance.isInitialized) return;
     final active = await TunnelEngine.instance.getActiveServerConfig();
     if (mounted && active != null) setState(() { _split([...dedicated, ...publicServers, active]); selected = active.subscriptionId == dedicatedSource ? null : active; });
-    await _refresh(showMessage: false);
+    // Re-test saved profiles first; fetch feeds only if none respond.
+    await _testPublic();
+    if (publicServers.isEmpty && mounted) await _refresh(showMessage: false);
   }
 
   Future<void> _load() async {
@@ -79,9 +83,11 @@ class _HomePageState extends State<HomePage> {
     try {
       await ServerCatalog.refresh(force: true);
       await _load();
-      if (publicServers.isNotEmpty) {
+      if (_publicCandidates.isNotEmpty) {
         await _testPublic();
-        if (showMessage && mounted) _toast('${publicServers.length} سرور عمومی دریافت شد.');
+        if (showMessage && mounted) _toast(publicServers.isEmpty
+            ? 'هیچ سروری پاسخ نداد؛ فهرست منابع را دوباره بررسی کن.'
+            : '${publicServers.length} سرور پاسخ‌گو مرتب شد.');
       } else if (showMessage && mounted) {
         final failed = ServerCatalog.sourceErrors.length;
         _toast(failed == 0
@@ -93,16 +99,42 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _testPublic() async {
-    if (testing || publicServers.isEmpty || !TunnelEngine.instance.isInitialized) return;
+    if (testing || _publicCandidates.isEmpty || !TunnelEngine.instance.isInitialized) return;
     await testSubscription?.cancel();
-    setState(() { testing = true; tests.clear(); });
+    final completed = Completer<void>();
+    setState(() { testing = true; tests.clear(); publicServers = []; });
     try {
-      testSubscription = TunnelEngine.instance.testServers(publicServers.take(100)).listen(
-        (r) { if (mounted) setState(() => tests[r.serverId ?? ''] = r); },
-        onError: (_) { if (mounted) setState(() => testing = false); },
-        onDone: () { if (mounted) setState(() => testing = false); },
+      testSubscription = TunnelEngine.instance.testServers(_publicCandidates.take(100)).listen(
+        (r) {
+          if (!mounted) return;
+          setState(() {
+            tests[r.serverId ?? ''] = r;
+            publicServers = _publicCandidates
+                .where((server) => tests[server.id]?.success == true)
+                .toList()
+              ..sort((a, b) => tests[a.id]!.ping.compareTo(tests[b.id]!.ping));
+          });
+        },
+        onError: (_) {
+          if (mounted) setState(() { testing = false; publicServers = []; });
+          if (!completed.isCompleted) completed.complete();
+        },
+        onDone: () {
+          if (mounted) setState(() {
+            testing = false;
+            publicServers = _publicCandidates
+                .where((server) => tests[server.id]?.success == true)
+                .toList()
+              ..sort((a, b) => tests[a.id]!.ping.compareTo(tests[b.id]!.ping));
+          });
+          if (!completed.isCompleted) completed.complete();
+        },
       );
-    } catch (_) { if (mounted) setState(() => testing = false); }
+    } catch (_) {
+      if (mounted) setState(() { testing = false; publicServers = []; });
+      if (!completed.isCompleted) completed.complete();
+    }
+    await completed.future;
   }
 
   Future<void> _choose(SingBoxServerConfig p) async {
@@ -179,8 +211,8 @@ class _HomePageState extends State<HomePage> {
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.white60));
     }
-    if (loading) {
-      return const Text('در حال دریافت سرورها…',
+    if (loading || testing) {
+      return const Text('در حال آزمایش سرورهای ذخیره‌شده…',
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.white60));
     }
