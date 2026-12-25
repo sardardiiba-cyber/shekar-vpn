@@ -63,7 +63,7 @@ class _HomePageState extends State<HomePage> {
     // refreshes before the native Android tunnel engine is initialized.
     if (!TunnelEngine.instance.isInitialized) return;
     final active = await TunnelEngine.instance.getActiveServerConfig();
-    if (mounted && active != null) setState(() { _split([...dedicated, ...publicServers, active]); selected = active.subscriptionId == dedicatedSource ? null : active; });
+    if (mounted && active != null) setState(() { _split([...dedicated, ..._publicCandidates, active]); selected = active.subscriptionId == dedicatedSource ? null : active; });
     // Re-test saved profiles first; fetch feeds only if none respond.
     await _testPublic();
     if (publicServers.isEmpty && mounted) await _refresh(showMessage: false);
