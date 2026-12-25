@@ -222,7 +222,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       final value = result.toLowerCase();
       if (value.contains('unsupported')) {
-        _toast('این قابلیت به نسخه اندروید ۱۳ یا بالاتر نیاز دارد.');
+        _toast('در اندروید ۱۲، پنل بالای گوشی را دو بار پایین بکش، ویرایش یا علامت مداد را بزن و کاشی «شِکَر VPN» را از بخش کاشی‌های موجود به بالا اضافه کن.');
       } else {
         _toast('پاسخ سیستم برای افزودن کلید سریع: $result. اگر پنجره تأیید نمایش داده شد، افزودن را تأیید کن.');
       }
