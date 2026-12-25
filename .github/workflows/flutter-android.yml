@@ -48,13 +48,24 @@ jobs:
       - name: Run tests
         run: flutter test
 
-      - name: Build debug APK
-        run: flutter build apk --debug
+      # Release builds enable Flutter's compiler optimizations and icon tree-shaking.
+      # Split by CPU ABI so users download only the APK their phone can run.
+      - name: Build optimized release APKs
+        run: |
+          flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols
 
-      - name: Upload APK artifact
+      - name: Upload 64-bit ARM APK
         uses: actions/upload-artifact@v4
         with:
-          name: shekar-vpn-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: shekar-vpn-arm64-release
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload 32-bit ARM APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: shekar-vpn-armv7-release
+          path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           if-no-files-found: error
           retention-days: 14
