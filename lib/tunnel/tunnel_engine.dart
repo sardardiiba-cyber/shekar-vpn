@@ -55,10 +55,7 @@ class TunnelEngine {
   /// to add it to the user's panel. The tile uses the last selected config.
   Future<String> requestQuickSettingsTile() async {
     if (!_initialized) throw StateError('موتور VPN آماده نیست.');
-    await SingBox.instance.updateSetting(
-      SingBoxSettings.keyQuickSettingsTile,
-      true,
-    );
+    // The plugin enables the tile and asks Android 13+ to add it.
     final result = await SingBox.instance.requestAddQuickSettingsTile(
       label: 'شِکَر VPN',
     );
@@ -85,9 +82,34 @@ class TunnelEngine {
   /// The Quick Settings tile uses this active profile after app restarts.
   Future<void> selectServerConfig(SingBoxServerConfig server) async {
     if (!_initialized) throw StateError('موتور VPN آماده نیست.');
-    final saved = await SingBox.instance.setActiveServerConfig(server.id);
+
+    // A server can be visible in a stale in-memory list while its native
+    // profile record is missing. Re-create it before marking it active.
+    var stored = await SingBox.instance.getServerConfig(server.id);
+    if (stored == null) {
+      await SingBox.instance.addServerConfig(server);
+      stored = await SingBox.instance.getServerConfig(server.id);
+    }
+    if (stored == null) {
+      throw StateError('پروفایل سرور در حافظهٔ اصلی برنامه ثبت نشد.');
+    }
+
+    var saved = await SingBox.instance.setActiveServerConfig(stored.id);
     if (!saved) {
-      throw StateError('ذخیرهٔ سرور انتخاب‌شده ناموفق بود.');
+      // Re-read once to handle a profile-store update racing with selection.
+      stored = await SingBox.instance.getServerConfig(server.id);
+      if (stored == null) {
+        await SingBox.instance.addServerConfig(server);
+      }
+      saved = await SingBox.instance.setActiveServerConfig(server.id);
+    }
+    if (!saved) {
+      throw StateError('موتور VPN نتوانست این پروفایل را به‌عنوان سرور فعال ثبت کند.');
+    }
+
+    final active = await SingBox.instance.getActiveServerConfig();
+    if (active?.id != server.id) {
+      throw StateError('ذخیرهٔ سرور تأیید نشد؛ سرور فعال با انتخاب شما یکسان نیست.');
     }
   }
 
