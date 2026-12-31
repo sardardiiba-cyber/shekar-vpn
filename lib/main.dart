@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:sing_box/sing_box.dart';
 import 'server/server_catalog.dart';
+import 'server/fortiva_official_catalog.dart';
 import 'tunnel/tunnel_engine.dart';
 
 const mint = Color(0xFF21C7A5);
 const panel = Color(0xFF151F30);
 const dedicatedSource = 'shekar-dedicated';
+const fortivaOfficialSource = FortivaOfficialCatalog.sourceId;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,7 +39,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  List<SingBoxServerConfig> dedicated = [], publicServers = [];
+  List<SingBoxServerConfig> dedicated = [], fortivaServers = [], publicServers = [];
   List<SingBoxServerConfig> _publicCandidates = [];
   final Map<String, SingBoxPingResult> tests = {};
   SingBoxServerConfig? selected;
@@ -54,7 +56,10 @@ class _HomePageState extends State<HomePage> {
     final unique = <String, SingBoxServerConfig>{};
     for (final p in all) { unique[p.id] = p; }
     dedicated = unique.values.where((p) => p.subscriptionId == dedicatedSource).toList();
-    _publicCandidates = unique.values.where((p) => p.subscriptionId != dedicatedSource).toList();
+    fortivaServers = unique.values.where((p) => p.subscriptionId == fortivaOfficialSource).toList();
+    _publicCandidates = unique.values.where((p) =>
+      p.subscriptionId != dedicatedSource && p.subscriptionId != fortivaOfficialSource
+    ).toList();
     publicServers = [];
   }
 
@@ -65,9 +70,14 @@ class _HomePageState extends State<HomePage> {
     if (!TunnelEngine.instance.isInitialized) return;
     final active = await TunnelEngine.instance.getActiveServerConfig();
     if (mounted && active != null) setState(() { _split([...dedicated, ..._publicCandidates, active]); selected = active.subscriptionId == dedicatedSource ? null : active; });
-    // Re-test saved profiles first; fetch feeds only if none respond.
+    // Fortiva's provider-operated free servers are the first source checked.
+    // Saved profiles stay visible while the refresh runs.
+    await _refreshFortivaOfficial(showMessage: false);
+    await _load();
     await _testPublic();
-    if (publicServers.isEmpty && mounted) await _refresh(showMessage: false);
+    if (fortivaServers.isEmpty && publicServers.isEmpty && mounted) {
+      await _refresh(showMessage: false);
+    }
   }
 
   Future<void> _load() async {
@@ -78,18 +88,35 @@ class _HomePageState extends State<HomePage> {
     } catch (_) { _toast('خواندن فهرست سرورها انجام نشد.'); }
   }
 
+  Future<void> _refreshFortivaOfficial({bool showMessage = false}) async {
+    try {
+      final count = await FortivaOfficialCatalog.refresh(force: true);
+      await _load();
+      if (showMessage && mounted) {
+        _toast(count == 0
+            ? 'فعلاً سرور رسمی رایگان Fortiva دریافت نشد.'
+            : '$count سرور رسمی رایگان Fortiva دریافت شد.');
+      }
+    } catch (_) {
+      if (showMessage && mounted) {
+        _toast('دریافت سرورهای رسمی Fortiva ناموفق بود؛ فهرست ذخیره‌شده حفظ شد.');
+      }
+    }
+  }
+
   Future<void> _refresh({bool showMessage = true}) async {
     if (!mounted) return;
     setState(() => loading = true);
     try {
+      // Priority 1: Fortiva's official free pool.
+      await _refreshFortivaOfficial();
+      // Priority 2: independent public feeds, fetched concurrently.
       await ServerCatalog.refresh(force: true);
       await _load();
-      if (_publicCandidates.isNotEmpty) {
+      if (fortivaServers.isNotEmpty || _publicCandidates.isNotEmpty) {
         await _testPublic();
         if (showMessage && mounted) {
-          _toast(publicServers.isEmpty
-              ? 'هیچ سروری پاسخ نداد؛ فهرست منابع را دوباره بررسی کن.'
-              : '${publicServers.length} سرور پاسخ‌گو مرتب شد.');
+          _toast('${fortivaServers.length} سرور رسمی Fortiva و ${publicServers.length} سرور عمومی آماده بررسی است.');
         }
       } else if (showMessage && mounted) {
         final failed = ServerCatalog.sourceErrors.length;
@@ -97,29 +124,49 @@ class _HomePageState extends State<HomePage> {
             ? 'هیچ سرور قابل‌استفاده‌ای از منابع دریافت نشد.'
             : 'دریافت ناموفق از $failed منبع؛ جزئیات را در فهرست سرورها ببین.');
       }
-    } catch (_) { if (showMessage) _toast('دریافت سرورهای عمومی ناموفق بود.'); }
-    finally { if (mounted) setState(() => loading = false); }
+    } catch (_) {
+      if (showMessage) _toast('به‌روزرسانی فهرست سرورها ناموفق بود.');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
 
   Future<void> _testPublic() async {
-    if (testing || _publicCandidates.isEmpty || !TunnelEngine.instance.isInitialized) return;
+    if (testing ||
+        (fortivaServers.isEmpty && _publicCandidates.isEmpty) ||
+        !TunnelEngine.instance.isInitialized) return;
     await testSubscription?.cancel();
+    final candidates = [...fortivaServers, ..._publicCandidates];
     final completed = Completer<void>();
-    setState(() { testing = true; tests.clear(); publicServers = List.of(_publicCandidates); });
+    setState(() {
+      testing = true;
+      tests.clear();
+      fortivaServers = List.of(fortivaServers);
+      publicServers = List.of(_publicCandidates);
+    });
     _notifyServerSheet();
     try {
-      testSubscription = TunnelEngine.instance.testServers(_publicCandidates).listen(
+      testSubscription = TunnelEngine.instance.testServers(
+        candidates,
+        concurrency: 8,
+        timeout: const Duration(seconds: 3),
+      ).listen(
         (r) {
           if (!mounted) return;
           setState(() {
             tests[r.serverId ?? ''] = r;
+            fortivaServers = _visibleFortivaServers();
             publicServers = _visiblePublicServers();
           });
           _notifyServerSheet();
         },
         onError: (_) {
           if (mounted) {
-            setState(() { testing = false; publicServers = _visiblePublicServers(); });
+            setState(() {
+              testing = false;
+              fortivaServers = _visibleFortivaServers();
+              publicServers = _visiblePublicServers();
+            });
             _notifyServerSheet();
           }
           if (!completed.isCompleted) completed.complete();
@@ -128,6 +175,7 @@ class _HomePageState extends State<HomePage> {
           if (mounted) {
             setState(() {
               testing = false;
+              fortivaServers = _visibleFortivaServers();
               publicServers = _visiblePublicServers();
             });
             _notifyServerSheet();
@@ -137,7 +185,11 @@ class _HomePageState extends State<HomePage> {
       );
     } catch (_) {
       if (mounted) {
-        setState(() { testing = false; publicServers = _visiblePublicServers(); });
+        setState(() {
+          testing = false;
+          fortivaServers = _visibleFortivaServers();
+          publicServers = _visiblePublicServers();
+        });
         _notifyServerSheet();
       }
       if (!completed.isCompleted) completed.complete();
@@ -147,6 +199,21 @@ class _HomePageState extends State<HomePage> {
 
   void _notifyServerSheet() {
     _serverSheetSetState?.call(() {});
+  }
+
+  List<SingBoxServerConfig> _visibleFortivaServers() {
+    final visible = fortivaServers.where((server) {
+      final result = tests[server.id];
+      return result == null || result.success;
+    }).toList();
+    visible.sort((a, b) {
+      final aTest = tests[a.id];
+      final bTest = tests[b.id];
+      if (aTest == null) return bTest == null ? 0 : 1;
+      if (bTest == null) return -1;
+      return aTest.ping.compareTo(bTest.ping);
+    });
+    return visible;
   }
 
   List<SingBoxServerConfig> _visiblePublicServers() {
@@ -210,8 +277,9 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     final p = selected;
-    if (p == null || p.subscriptionId == dedicatedSource) { _toast('فعلاً فقط سرورهای عمومی برای آزمایش فعال هستند.'); return; }
-    if (p.subscriptionId != dedicatedSource) {
+    if (p == null) { _toast('ابتدا یک سرور انتخاب کن.'); return; }
+    if (p.subscriptionId != dedicatedSource &&
+        p.subscriptionId != fortivaOfficialSource) {
       final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
         title: const Text('هشدار سرور عمومی'),
         content: const Text('اپراتور این سرور عمومی ممکن است ناشناس باشد. برای بانک، ایمیل و اطلاعات حساس از آن استفاده نکن. ادامه می‌دهی؟', style: TextStyle(height: 1.8)),
@@ -249,9 +317,14 @@ class _HomePageState extends State<HomePage> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
   }
 
-  Widget _emptyServersMessage(bool isDedicated) {
+  Widget _emptyServersMessage(bool isDedicated, {bool isFortiva = false}) {
     if (isDedicated) {
       return const Text('هنوز سرور اختصاصی اضافه نکرده‌ای.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white60));
+    }
+    if (isFortiva && (loading || testing)) {
+      return const Text('در حال دریافت و بررسی سرورهای رسمی Fortiva…',
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.white60));
     }
@@ -286,27 +359,35 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  void _showServers(bool isDedicated) {
+  void _showServers(bool isDedicated, {bool isFortiva = false}) {
     showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheetState) {
         _serverSheetSetState = setSheetState;
-        final list = isDedicated ? dedicated : publicServers;
+        final list = isDedicated ? dedicated : (isFortiva ? fortivaServers : publicServers);
         return SafeArea(child: SizedBox(height: MediaQuery.of(ctx).size.height * .72,
         child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
           Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(4))),
           const SizedBox(height: 16),
           Row(children: [
-            Expanded(child: Text(isDedicated ? 'سرورهای اختصاصی' : 'سرورهای عمومی', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+            Expanded(child: Text(
+              isDedicated ? 'سرورهای اختصاصی من' : (isFortiva ? 'سرورهای رسمی Fortiva' : 'سرورهای عمومی'),
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
             IconButton(onPressed: isDedicated ? _addDedicated : (loading ? null : () async {
-              await _refresh();
+              if (isFortiva) {
+                await _refreshFortivaOfficial(showMessage: true);
+                await _testPublic();
+              } else {
+                await _refresh();
+              }
               if (ctx.mounted) setSheetState(() {});
             }), icon: Icon(isDedicated ? Icons.add_circle_outline : Icons.refresh)),
           ]),
-          if (!isDedicated) const Align(alignment: Alignment.centerRight, child: Text('سرورهای عمومی ناشناس‌اند؛ قبل از اتصال بررسی‌شان کن.', style: TextStyle(color: Colors.white60, fontSize: 12))),
+          if (isFortiva) const Align(alignment: Alignment.centerRight, child: Text('این فهرست از API رسمی Fortiva دریافت می‌شود؛ اتصال همچنان تابع محدودیت‌ها و سیاست‌های همان سرویس است.', style: TextStyle(color: Colors.white60, fontSize: 12))),
+          if (!isDedicated && !isFortiva) const Align(alignment: Alignment.centerRight, child: Text('سرورهای عمومی ناشناس‌اند؛ قبل از اتصال بررسی‌شان کن.', style: TextStyle(color: Colors.white60, fontSize: 12))),
           const SizedBox(height: 8),
           Expanded(child: list.isEmpty
-            ? Center(child: _emptyServersMessage(isDedicated))
+            ? Center(child: _emptyServersMessage(isDedicated, isFortiva: isFortiva))
             : ListView.separated(itemCount: list.length, separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.white10),
               itemBuilder: (context, i) {
                 final p = list[i];
@@ -391,16 +472,21 @@ class _HomePageState extends State<HomePage> {
                   ])),
                 ))),
               const SizedBox(height: 28),
-              Card(color: panel.withValues(alpha: .55), child: const ListTile(
-                enabled: false,
-                leading: CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.lock_outline, color: Colors.white38)),
-                title: Text('سرور اختصاصی', style: TextStyle(color: Colors.white54)),
-                subtitle: Text('فعلاً غیرفعال است؛ در نسخه بعدی فعال می‌شود.', style: TextStyle(color: Colors.white38)),
-                trailing: Icon(Icons.block, color: Colors.white30))),
+              Card(color: panel, child: ListTile(
+                leading: const CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.verified_user_outlined, color: mint)),
+                title: const Text('سرورهای رسمی Fortiva'),
+                subtitle: Text('${fortivaServers.length} سرور • ${testing ? 'در حال بررسی' : 'منبع اولویت‌دار'}'),
+                trailing: const Icon(Icons.chevron_left), onTap: () => _showServers(false, isFortiva: true))),
+              const SizedBox(height: 10),
+              Card(color: panel.withValues(alpha: .55), child: ListTile(
+                leading: const CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.lock_outline, color: mint)),
+                title: const Text('سرور اختصاصی من'),
+                subtitle: Text('${dedicated.length} سرور • افزودن لینک اختصاصی خودت'),
+                trailing: const Icon(Icons.chevron_left), onTap: () => _showServers(true))),
               const SizedBox(height: 10),
               Card(color: panel, child: ListTile(
                 leading: const CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.public_rounded, color: mint)),
-                title: const Text('سرورهای عمومی'),
+                title: const Text('سرورهای عمومی کاربران'),
                 subtitle: Text('${publicServers.length} سرور • ${testing ? 'در حال آزمایش' : 'آماده انتخاب'}'),
                 trailing: const Icon(Icons.chevron_left), onTap: () => _showServers(false))),
               const SizedBox(height: 14),
