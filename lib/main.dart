@@ -92,6 +92,12 @@ class _HomePageState extends State<HomePage> {
     bool showMessage = false,
     bool force = true,
   }) async {
+    if (!FortivaOfficialCatalog.enabled) {
+      if (showMessage && mounted) {
+        _toast('منبع Fortiva تا دریافت مجوز استفاده مستقل غیرفعال است.');
+      }
+      return;
+    }
     final ownsLoading = !loading;
     if (ownsLoading && mounted) setState(() => loading = true);
     try {
