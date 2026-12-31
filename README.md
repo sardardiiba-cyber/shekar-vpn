@@ -19,7 +19,7 @@ The Flutter interface now has a minimal home screen:
 
 - One large connect/disconnect control.
 - A dedicated-server picker for user-provided share links/configs, stored separately from public feeds.
-- A separate Fortiva official free-server picker, sourced from Fortiva's shared official endpoint (compatibility experiment; live-device validation pending).
+- A separate Fortiva official free-server picker is scaffolded, but the adapter is disabled by default until Fortiva gives written permission for third-party client use (its current terms require device registration and prohibit redistribution without authorization).
 - A public-server picker backed by the existing source catalog, with proxy-path latency checks and an explicit untrusted-operator warning.
 - The last selected profile is restored from the native sing-box profile store after app restarts.
 - Fortiva official servers are loaded before community sources; independent community feeds are downloaded concurrently.
