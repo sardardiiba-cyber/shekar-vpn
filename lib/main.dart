@@ -339,6 +339,11 @@ class _HomePageState extends State<HomePage> {
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.white60));
     }
+    if (isFortiva && !FortivaOfficialCatalog.enabled) {
+      return const Text('مسیر فنی شناسایی شده است؛ این منبع تا دریافت مجوز استفاده مستقل از Fortiva غیرفعال می‌ماند.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white60, height: 1.7));
+    }
     if (isFortiva) {
       return const Text('فهرست سرورهای رسمی Fortiva هنوز دریافت نشده است. اتصال اینترنت را بررسی و دوباره به‌روزرسانی کن.',
           textAlign: TextAlign.center,
@@ -491,7 +496,9 @@ class _HomePageState extends State<HomePage> {
               Card(color: panel, child: ListTile(
                 leading: const CircleAvatar(backgroundColor: Color(0x2221C7A5), child: Icon(Icons.verified_user_outlined, color: mint)),
                 title: const Text('سرورهای رسمی Fortiva'),
-                subtitle: Text('${fortivaServers.length} سرور • ${testing ? 'در حال بررسی' : 'منبع اولویت‌دار'}'),
+                subtitle: Text(FortivaOfficialCatalog.enabled
+                    ? '${fortivaServers.length} سرور • ${testing ? 'در حال بررسی' : 'منبع اولویت‌دار'}'
+                    : 'مسیر شناسایی شده • در انتظار مجوز استفاده'),
                 trailing: const Icon(Icons.chevron_left), onTap: () => _showServers(false, isFortiva: true))),
               const SizedBox(height: 10),
               Card(color: panel.withValues(alpha: .55), child: ListTile(
