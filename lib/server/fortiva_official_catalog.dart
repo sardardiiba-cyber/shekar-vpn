@@ -15,6 +15,8 @@ class FortivaOfficialCatalog {
   FortivaOfficialCatalog._();
 
   static const sourceId = 'fortiva-official';
+  // Enable only after Fortiva confirms third-party client use in writing.
+  static const enabled = false;
   static const endpoint =
       'https://api.fortivavpn.com/api/v1/configs/official';
   static const _cacheDuration = Duration(minutes: 10);
@@ -26,6 +28,7 @@ class FortivaOfficialCatalog {
   static int _lastCount = 0;
 
   static Future<int> refresh({bool force = false}) {
+    if (!enabled) return Future<int>.value(0);
     if (_inFlight != null) return _inFlight!;
     final last = _lastSuccess;
     if (!force &&
