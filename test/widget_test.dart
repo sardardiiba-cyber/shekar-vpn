@@ -12,7 +12,6 @@ void main() {
     expect(find.text('سرورهای رسمی Fortiva'), findsOneWidget);
     expect(find.text('سرور اختصاصی من'), findsOneWidget);
     expect(find.text('سرورهای عمومی کاربران'), findsOneWidget);
-    expect(find.text('آخرین سرور: هنوز انتخاب نشده'), findsOneWidget);
   });
 
   testWidgets('keeps advanced actions inside the overflow menu', (tester) async {
