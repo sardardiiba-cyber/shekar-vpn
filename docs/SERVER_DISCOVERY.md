@@ -22,6 +22,27 @@ Therefore:
 - Until then, users may import a subscription URL, text/Base64 file, QR code, or individual node link they are authorized to use, if the format is supported.
 - Do not copy proprietary app code or assets.
 
+## Fortiva official free-server source
+
+The Android APK 2.9.0 and the upstream GPL-3.0 source identify three distinct routes:
+- `/api/v1/configs/official`: a shared list of provider-operated Fortiva server links. The upstream client calls this route without a device-ID header.
+- `/api/v1/configs/community`: user-shared public links, separate from the provider-operated pool.
+- `/api/v1/configs/dedicated`: device-specific credentials and paths issued to that Fortiva installation. Shekar must not call this route or reuse another installation's credentials.
+
+Shekar's Fortiva adapter calls only the HTTPS `/api/v1/configs/official` endpoint, extracts rows whose `type` is `free`, validates supported share-link schemes, deduplicates them, and imports them into the existing sing-box engine under a separate `fortiva-official` source ID. Premium rows are intentionally excluded. The adapter does not register a Fortiva device, send `X-Device-Id`, request dedicated credentials, or bypass a Premium key.
+
+This is a compatibility experiment against an endpoint used by Fortiva's own client, not an official partnership or an API availability guarantee. Fortiva's current Terms of Service say device registration is required and prohibit reselling or redistributing the service without authorization. Therefore the adapter is feature-gated OFF by default (`enabled = false`) and must not be enabled until Fortiva gives written permission for use from a third-party client. The endpoint response and successful traffic through every imported node also require live-device verification. If Fortiva changes its API, blocks third-party clients, or its terms do not permit this use, keep the adapter disabled rather than imitate or bypass its app authentication.
+
+Fortiva-operated servers are not the same as a private dedicated server for a Shekar user. Fortiva remains the VPN operator and may apply its free-plan allowance and service/privacy terms. A successful latency probe does not establish that the operator cannot see connection metadata.
+
+## Faster server checks
+
+- The Fortiva official pool is fetched and shown before community feeds are refreshed.
+- Independent public feed downloads run concurrently; profile imports remain serialized to avoid races in the native sing-box profile store.
+- Proxy-path checks use bounded concurrency 8 and a 4-second per-node timeout instead of concurrency 3 and 8 seconds.
+- Candidate rows remain visible while tests stream in; successful results are sorted ahead of untested nodes, and confirmed failures are removed from the selectable list.
+- This is a first-pass latency/connectivity filter, not a full download-speed benchmark. A user can select a still-untested node while the batch continues. Full DNS/traffic verification remains a separate release gate.
+
 ## Discovery pipeline
 
 1. Load only source URLs explicitly listed in the source catalog.

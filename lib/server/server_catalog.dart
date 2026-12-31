@@ -32,36 +32,60 @@ class ServerCatalog {
   static Future<void> _refreshAll() async {
     sourceCounts.clear();
     sourceErrors.clear();
-    for (final source in enabledSubscriptionSources) {
+
+    // Download independent feeds concurrently so a slow source no longer
+    // holds every source behind it. Native profile imports remain serial to
+    // avoid racing the sing-box profile store.
+    final fetched = await Future.wait(enabledSubscriptionSources.map((source) async {
       try {
         final result = await _fetcher.fetch(source);
+        return <String, Object?>{
+          'source': source,
+          'raw': result.rawContent,
+        };
+      } on SubscriptionFetchException catch (error) {
+        return <String, Object?>{
+          'source': source,
+          'error': error.message,
+        };
+      } catch (_) {
+        return <String, Object?>{
+          'source': source,
+          'error': 'دریافت این منبع ناموفق بود.',
+        };
+      }
+    }));
+
+    for (final item in fetched) {
+      final source = item['source'] as SubscriptionSource;
+      final raw = item['raw'] as String?;
+      if (raw == null) {
+        sourceErrors[source.id] = item['error'] as String? ?? 'دریافت ناموفق بود.';
+        continue;
+      }
+
+      try {
         final activeBefore = await TunnelEngine.instance.getActiveServerConfig();
         final previous = (await TunnelEngine.instance.getServerConfigs())
             .where((server) => server.subscriptionId == source.id)
             .toList(growable: false);
         final imported = await TunnelEngine.instance.importSubscriptionContent(
-          result.rawContent,
+          raw,
           subscriptionId: source.id,
         );
         if (imported.isEmpty) {
           sourceErrors[source.id] =
-              'این منبع باز شد، اما sing-box هیچ کانفیگ پشتیبانی‌شده‌ای از آن استخراج نکرد؛ اطلاعات قبلی حفظ شد.';
+              'این منبع باز شد، اما sing-box کانفیگ پشتیبانی‌شده‌ای استخراج نکرد؛ اطلاعات قبلی حفظ شد.';
           continue;
         }
-        // Never delete the active profile during a feed refresh. The native
-        // profile store and Android Quick Settings tile rely on this selection.
         for (final oldServer in previous) {
           if (oldServer.id == activeBefore?.id) continue;
+          if (imported.any((server) => server.id == oldServer.id)) continue;
           await SingBox.instance.removeServerConfig(oldServer.id);
         }
         sourceCounts[source.id] = imported.length;
-      } on SubscriptionFetchException catch (error) {
-        sourceErrors[source.id] = error.message;
-      } catch (error) {
-        // Keep diagnostics actionable without exposing feed contents or credentials.
-        sourceErrors[source.id] = error is SubscriptionFetchException
-            ? error.message
-            : 'واردکردن فهرست این منبع در موتور VPN ناموفق بود.';
+      } catch (_) {
+        sourceErrors[source.id] = 'واردکردن فهرست این منبع در موتور VPN ناموفق بود.';
       }
     }
   }
