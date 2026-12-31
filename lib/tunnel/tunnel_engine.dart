@@ -136,7 +136,7 @@ class TunnelEngine {
     return SingBox.instance.pingServers(
       servers,
       method: SingBoxPingMethod.proxyHead,
-      concurrency: concurrency.clamp(1, 12),
+      concurrency: concurrency.clamp(1, 12).toInt(),
       timeout: timeout,
     );
   }
