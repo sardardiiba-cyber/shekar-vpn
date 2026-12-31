@@ -19,13 +19,16 @@ The Flutter interface now has a minimal home screen:
 
 - One large connect/disconnect control.
 - A dedicated-server picker for user-provided share links/configs, stored separately from public feeds.
+- A separate Fortiva official free-server picker, sourced from Fortiva's shared official endpoint (compatibility experiment; live-device validation pending).
 - A public-server picker backed by the existing source catalog, with proxy-path latency checks and an explicit untrusted-operator warning.
 - The last selected profile is restored from the native sing-box profile store after app restarts.
+- Fortiva official servers are loaded before community sources; independent community feeds are downloaded concurrently.
+- Server checks run with bounded parallelism and a shorter timeout, with results shown progressively.
 - Advanced refresh, re-test and Android Quick Settings actions are tucked into the overflow menu.
 
 Windows is not implemented yet.
 
-The Android tunnel integration and discovery UI are early implementations, not a verified release. Real-device traffic, DNS, IPv4/IPv6, reconnect and kill-switch behaviour remain unverified. Country and download speed are not shown because those measurements are not implemented. A connected service state or successful proxy probe does not prove that all traffic and DNS are correctly routed.
+The Android tunnel integration and discovery UI are early implementations, not a verified release. Fortiva official API compatibility is experimental and not endorsed by Fortiva. Real-device traffic, DNS, IPv4/IPv6, reconnect and kill-switch behaviour remain unverified. Country and download speed are not shown because those measurements are not implemented. A connected service state or successful proxy probe does not prove that all traffic and DNS are correctly routed.
 
 ## Automated Android build
 
