@@ -143,7 +143,9 @@ class _HomePageState extends State<HomePage> {
   Future<void> _testPublic() async {
     if (testing ||
         (fortivaServers.isEmpty && _publicCandidates.isEmpty) ||
-        !TunnelEngine.instance.isInitialized) return;
+        !TunnelEngine.instance.isInitialized) {
+      return;
+    }
     await testSubscription?.cancel();
     final candidates = [...fortivaServers, ..._publicCandidates];
     final completed = Completer<void>();
