@@ -69,7 +69,7 @@ class _HomePageState extends State<HomePage> {
     // refreshes before the native Android tunnel engine is initialized.
     if (!TunnelEngine.instance.isInitialized) return;
     final active = await TunnelEngine.instance.getActiveServerConfig();
-    if (mounted && active != null) setState(() { _split([...dedicated, ..._publicCandidates, active]); selected = active.subscriptionId == dedicatedSource ? null : active; });
+    if (mounted && active != null) setState(() { _split([...dedicated, ...fortivaServers, ..._publicCandidates, active]); selected = active.subscriptionId == dedicatedSource ? null : active; });
     // Fortiva's provider-operated free servers are the first source checked.
     // Saved profiles stay visible while the refresh runs.
     await _refreshFortivaOfficial(showMessage: false);
@@ -149,7 +149,7 @@ class _HomePageState extends State<HomePage> {
       testSubscription = TunnelEngine.instance.testServers(
         candidates,
         concurrency: 8,
-        timeout: const Duration(seconds: 3),
+        timeout: const Duration(seconds: 4),
       ).listen(
         (r) {
           if (!mounted) return;
@@ -327,6 +327,11 @@ class _HomePageState extends State<HomePage> {
       return const Text('در حال دریافت و بررسی سرورهای رسمی Fortiva…',
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.white60));
+    }
+    if (isFortiva) {
+      return const Text('فهرست سرورهای رسمی Fortiva هنوز دریافت نشده است. اتصال اینترنت را بررسی و دوباره به‌روزرسانی کن.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white60, height: 1.7));
     }
     if (loading || testing) {
       return const Text('در حال آزمایش سرورهای ذخیره‌شده…',
