@@ -72,7 +72,7 @@ class _HomePageState extends State<HomePage> {
     if (mounted && active != null) setState(() { _split([...dedicated, ...fortivaServers, ..._publicCandidates, active]); selected = active.subscriptionId == dedicatedSource ? null : active; });
     // Fortiva's provider-operated free servers are the first source checked.
     // Saved profiles stay visible while the refresh runs.
-    await _refreshFortivaOfficial(showMessage: false);
+    await _refreshFortivaOfficial(showMessage: false, force: false);
     await _load();
     await _testPublic();
     if (fortivaServers.isEmpty && publicServers.isEmpty && mounted) {
@@ -88,9 +88,14 @@ class _HomePageState extends State<HomePage> {
     } catch (_) { _toast('خواندن فهرست سرورها انجام نشد.'); }
   }
 
-  Future<void> _refreshFortivaOfficial({bool showMessage = false}) async {
+  Future<void> _refreshFortivaOfficial({
+    bool showMessage = false,
+    bool force = true,
+  }) async {
+    final ownsLoading = !loading;
+    if (ownsLoading && mounted) setState(() => loading = true);
     try {
-      final count = await FortivaOfficialCatalog.refresh(force: true);
+      final count = await FortivaOfficialCatalog.refresh(force: force);
       await _load();
       if (showMessage && mounted) {
         _toast(count == 0
@@ -101,6 +106,8 @@ class _HomePageState extends State<HomePage> {
       if (showMessage && mounted) {
         _toast('دریافت سرورهای رسمی Fortiva ناموفق بود؛ فهرست ذخیره‌شده حفظ شد.');
       }
+    } finally {
+      if (ownsLoading && mounted) setState(() => loading = false);
     }
   }
 
