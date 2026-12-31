@@ -126,16 +126,18 @@ class TunnelEngine {
   }
 
   Stream<SingBoxPingResult> testServers(
-    Iterable<SingBoxServerConfig> servers,
-  ) {
+    Iterable<SingBoxServerConfig> servers, {
+    int concurrency = 8,
+    Duration timeout = const Duration(seconds: 3),
+  }) {
     if (!_initialized) {
       return Stream.error(StateError('موتور VPN آماده نیست.'));
     }
     return SingBox.instance.pingServers(
       servers,
       method: SingBoxPingMethod.proxyHead,
-      concurrency: 3,
-      timeout: const Duration(seconds: 8),
+      concurrency: concurrency.clamp(1, 12),
+      timeout: timeout,
     );
   }
 
