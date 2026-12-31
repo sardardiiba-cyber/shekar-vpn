@@ -132,7 +132,9 @@ class _HomePageState extends State<HomePage> {
             : 'دریافت ناموفق از $failed منبع؛ جزئیات را در فهرست سرورها ببین.');
       }
     } catch (_) {
-      if (showMessage) _toast('به‌روزرسانی فهرست سرورها ناموفق بود.');
+      if (showMessage) {
+        _toast('به‌روزرسانی فهرست سرورها ناموفق بود.');
+      }
     } finally {
       if (mounted) setState(() => loading = false);
     }
